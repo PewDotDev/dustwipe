@@ -247,6 +247,13 @@ function finalVerdict(sale: SaleComparison): Verdict {
     };
   }
   if (sale.recommended === "sell") {
+    const impact = sale.quote?.priceImpact ?? 0;
+    if (impact >= CATEGORY_RULES.priceImpactNoteFrom) {
+      return {
+        category: { name: "sellable", provisional: false },
+        reason: `You'd get ${Math.round(impact * 100)}% less than the market price because few people trade it.`,
+      };
+    }
     return {
       category: { name: "sellable", provisional: false },
       reason: `Someone will buy this from you for about ${usd} right now.`,

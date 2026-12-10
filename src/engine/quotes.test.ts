@@ -146,4 +146,29 @@ describe("final categories from a Jupiter quote", () => {
     expect(card.category).toEqual({ name: "sellable", provisional: false });
     expect(card.sale?.realSaleValueUsd).toBe(3);
   });
+
+  it("a big price impact that still beats burning stays Sellable; only the reason line mentions it", async () => {
+    const card = await confirmed("ThinlyTradedMint", {
+      token: healthyToken("ThinlyTradedMint"),
+      quote: quote("ThinlyTradedMint", "10000000", { priceImpact: 0.08 }),
+    });
+
+    expect({ category: card.category, reason: card.reason, recommended: card.sale?.recommended }).toEqual({
+      category: { name: "sellable", provisional: false },
+      reason: "You'd get 8% less than the market price because few people trade it.",
+      recommended: "sell",
+    });
+  });
+
+  it("a big price impact never turns Dust into a sale, or a sale into Dust", async () => {
+    const cards = await confirmedCards({
+      ImpactDustMint: { token: healthyToken("ImpactDustMint"), quote: quote("ImpactDustMint", "50000", { priceImpact: 0.4 }) },
+      SmallImpactMint: { token: healthyToken("SmallImpactMint"), quote: quote("SmallImpactMint", "10000000", { priceImpact: 0.01 }) },
+    });
+
+    expect(cards.map(({ category, reason }) => ({ name: category?.name, reason }))).toEqual([
+      { name: "dust", reason: "Selling it would cost more in fees than it brings in. Burning it gets you more back." },
+      { name: "sellable", reason: "Someone will buy this from you for about $1.50 right now." },
+    ]);
+  });
 });
