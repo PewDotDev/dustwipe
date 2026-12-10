@@ -1,7 +1,7 @@
 {
- "recordedAt": "2026-12-10T17:28:20.326Z",
+ "recordedAt": "2026-12-10T17:34:17.575Z",
  "source": "GeckoTerminal public API; SOL price from the Coingecko public API",
- "solUsd": 59.26,
+ "solUsd": 59.28,
  "tokens": {
   "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": {
    "info": {
@@ -15,15 +15,15 @@
     "mintAuthority": false,
     "websites": []
    },
-   "priceUsd": 0.1987911593573472,
-   "lastTradeAt": "2026-12-10T17:16:06.000Z",
+   "priceUsd": 0.1987591753896366,
+   "lastTradeAt": "2026-12-10T17:26:59.000Z",
    "pools": [
     {
      "address": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
      "name": "JUP / SOL",
-     "liquidityUsd": 1374632.7848,
-     "volume24hUsd": 1000465.74801119,
-     "lastTradeAt": "2026-12-10T17:26:59.000Z"
+     "liquidityUsd": 1373767.0591,
+     "volume24hUsd": 979428.76920413,
+     "lastTradeAt": "2026-12-10T17:33:56.000Z"
     }
    ],
    "trades": []
@@ -69,15 +69,15 @@
      "https://pengu.pudgypenguins.com"
     ]
    },
-   "priceUsd": 0.003293997141419779,
+   "priceUsd": 0.003315756069815352,
    "lastTradeAt": "2026-12-10T17:11:12.000Z",
    "pools": [
     {
      "address": "FAqh648xeeaTqL7du49sztp9nfj5PjRQrfvaMccyd9cz",
      "name": "PENGU / SOL",
-     "liquidityUsd": 1817673.8747,
-     "volume24hUsd": 178458.428284797,
-     "lastTradeAt": "2026-12-10T17:11:12.000Z"
+     "liquidityUsd": 1824295.1292,
+     "volume24hUsd": 178716.522206433,
+     "lastTradeAt": "2026-12-10T17:33:11.000Z"
     }
    ],
    "trades": []
@@ -122,15 +122,15 @@
      "https://dogwifhat.us"
     ]
    },
-   "priceUsd": 0.11760977926551695,
-   "lastTradeAt": "2026-12-10T17:19:47.000Z",
+   "priceUsd": 0.11839050600520942,
+   "lastTradeAt": "2026-12-10T17:33:07.000Z",
    "pools": [
     {
      "address": "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx",
      "name": "$WIF / SOL",
-     "liquidityUsd": 3338399.1639,
-     "volume24hUsd": 402677.015447245,
-     "lastTradeAt": "2026-12-10T17:19:47.000Z"
+     "liquidityUsd": 3353931.4921,
+     "volume24hUsd": 403824.083136991,
+     "lastTradeAt": "2026-12-10T17:33:07.000Z"
     }
    ],
    "trades": []
@@ -197,7 +197,7 @@
     {
      "address": "C2TnbHEqWUhaG4mu1SAnaGeNTgWJRs9hJTNoswqtsbTv",
      "name": "CLAIM / SOL",
-     "liquidityUsd": 0.6585,
+     "liquidityUsd": 0.6576,
      "volume24hUsd": 122.0375367311,
      "lastTradeAt": "2026-12-09T19:49:48.000Z"
     }
@@ -251,7 +251,7 @@
     {
      "address": "HiL4zurdrS4c7gMiPpTCD9V2QcYnYtL92T4nLHg24vHx",
      "name": "GIFT / SOL",
-     "liquidityUsd": 9.2967,
+     "liquidityUsd": 9.2843,
      "volume24hUsd": 122.026605714,
      "lastTradeAt": "2026-12-09T19:49:55.000Z"
     }
@@ -355,7 +355,7 @@
     {
      "address": "B5UUGqshnzEp5XzkbnMn64rpJy5WMFJFU2JP8zd1yBX8",
      "name": "USDGO / USDC",
-     "liquidityUsd": 8058682.7352,
+     "liquidityUsd": 8055962.9638,
      "volume24hUsd": 380520.244601894,
      "lastTradeAt": "2026-12-10T17:21:28.000Z"
     }

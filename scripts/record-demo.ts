@@ -56,6 +56,11 @@ interface Holding {
   accountExtensions?: string[];
   /** In demo mode its quote arrives late and fails twice before it comes through. */
   lateQuote?: true;
+  /**
+   * Opened recently, so funded at today's lower rent (SIMD-0437). Other accounts were opened
+   * before the 2026 rent cut and still hold the old rent-exempt amount, as real old accounts do.
+   */
+  newAccount?: true;
 }
 
 /** Picked from live GeckoTerminal searches and new-pool lists, checked on mainnet (2026-12-11). */
@@ -72,6 +77,7 @@ const HOLDINGS: Holding[] = [
     mint: "CqYoAdXwU2FT1Fpv1kds6fL5ZEXdjKt84GV2RJLpump",
     shows: "Sellable with a big price impact (FROGCEO: about $1.3k on offer)",
     usd: 40,
+    newAccount: true,
   },
   { mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", shows: "Dust (WIF, a few tenths of a cent)", usd: 0.003 },
 
@@ -83,7 +89,7 @@ const HOLDINGS: Holding[] = [
     tokens: 500,
   },
   { mint: "CLAimEiDMuAzPbiS7tYHBRE5ohAmVY3QtL18LzHUp6k", shows: "Scam: claim wording (CLAIM)", tokens: 5000 },
-  { mint: "CVukAHPBXzVGr5EyerzAuUWFrhcSYUpzBEjr962YJUzS", shows: "Scam: airdrop wording (Solana Airdrop, Token-2022)", tokens: 100_000 },
+  { mint: "CVukAHPBXzVGr5EyerzAuUWFrhcSYUpzBEjr962YJUzS", shows: "Scam: airdrop wording (Solana Airdrop, Token-2022)", tokens: 100_000, newAccount: true },
   {
     mint: "EL5Si83pXoQHyEUqaPDLPZvVgPCWcqwHti1qRwWzpump",
     shows: "Scam: freeze authority on and trust score 0 (GIFTMAS)",
@@ -101,6 +107,7 @@ const HOLDINGS: Holding[] = [
     mint: "4hos4pdJYYgs3e9QJZKqsB5NCqAJVyEU9HKkmAQPjV9N",
     shows: "Dead once the quote is in: GeckoTerminal has no data and Jupiter no route (Token-2022)",
     tokens: 1500,
+    newAccount: true,
   },
 
   // Keep only: frozen by the token's creator; Token-2022 rules that block closing.
@@ -122,6 +129,10 @@ const HOLDINGS: Holding[] = [
   { mint: "DZ4zBZVVVV24G1YvPmVG5f4DY5wi5Z8v8t4xeiMVqVqo", shows: "Empty account (Bonus🔥 copy, Token-2022)", empty: true },
   { mint: "So11111111111111111111111111111111111111112", shows: "Empty account (wrapped SOL)", empty: true },
 ];
+
+/** Rent-exempt minimum before the 2026 rent cut: (bytes + 128) × 6,960 lamports (2,039,280 for 165 bytes). */
+const ACCOUNT_STORAGE_OVERHEAD = 128;
+const LAMPORTS_PER_BYTE_BEFORE_RENT_CUT = 6_960;
 
 /** Bytes each Token-2022 account extension takes, after its 4-byte type and length. */
 const ACCOUNT_EXTENSION_BYTES: Record<string, number> = {
@@ -193,7 +204,9 @@ async function recordWallet(): Promise<WalletFixture> {
     const size = program === "token"
       ? 165
       : 166 + accountExtensions.reduce((sum, extension) => sum + 4 + (ACCOUNT_EXTENSION_BYTES[extension] ?? 0), 0);
-    const rentLamports = await rpc<number>("getMinimumBalanceForRentExemption", [size]);
+    const rentLamports = holding.newAccount
+      ? await rpc<number>("getMinimumBalanceForRentExemption", [size])
+      : (size + ACCOUNT_STORAGE_OVERHEAD) * LAMPORTS_PER_BYTE_BEFORE_RENT_CUT;
 
     tokenAccounts.push({
       address: associatedTokenAccount(holding.mint, account.owner),
