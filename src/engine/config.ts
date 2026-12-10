@@ -68,3 +68,12 @@ export const IMITATION_TARGETS: readonly { shownAs: string; terms: readonly stri
   { shownAs: "bonkSOL", terms: ["bonkSOL", "bonk staked SOL"] },
   { shownAs: "compassSOL", terms: ["compassSOL", "Compass SOL"] },
 ];
+
+/** Words that mark a "claim your prize" scam airdrop when they start a word in a name or symbol. */
+export const SCAM_WORDS: readonly string[] = ["claim", "airdrop", "giveaway", "redeem", "voucher"];
+
+/** Top-level domains that make a name or symbol count as carrying a link (besides http:// and www.). */
+export const LINK_DOMAINS: readonly string[] = [
+  "com", "net", "org", "io", "xyz", "app", "fun", "site", "online", "live", "top", "me", "co", "cc", "gg",
+  "ai", "so", "vip", "pro", "info", "link", "click", "lol", "finance", "claims", "gift", "win", "example",
+];

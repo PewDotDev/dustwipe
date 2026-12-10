@@ -99,4 +99,28 @@ describe("Scam rules", () => {
       { name: "scam", reason: "This pretends to be JitoSOL, but it isn't the real one." },
     ]);
   });
+
+  it("a token whose name carries a link is Scam", async () => {
+    const cards = await cardsFor({
+      LinkMint: withInfo("LinkMint", { name: "Visit rewards-portal.xyz", symbol: "RWD" }),
+      UrlSymbolMint: withInfo("UrlSymbolMint", { name: "Gift", symbol: "https://t.me/gift" }),
+    });
+
+    expect(cards.map(({ category, reason }) => ({ name: category?.name, reason }))).toEqual([
+      { name: "scam", reason: "Its name sends you to a website. That's a common trick to empty wallets." },
+      { name: "scam", reason: "Its name sends you to a website. That's a common trick to empty wallets." },
+    ]);
+  });
+
+  it("a token whose name or symbol says claim or airdrop is Scam", async () => {
+    const cards = await cardsFor({
+      ClaimMint: withInfo("ClaimMint", { name: "Claim your reward", symbol: "RWD" }),
+      AirdropMint: withInfo("AirdropMint", { name: "Lucky", symbol: "AIRDROP" }),
+    });
+
+    expect(cards.map(({ category, reason }) => ({ name: category?.name, reason }))).toEqual([
+      { name: "scam", reason: "It says you can claim a prize. That's a common trick to empty wallets." },
+      { name: "scam", reason: "It says you can claim a prize. That's a common trick to empty wallets." },
+    ]);
+  });
 });

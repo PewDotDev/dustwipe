@@ -19,7 +19,7 @@ import type {
   WalletReader,
 } from "./ports";
 
-import { IMITATION_TARGETS, PROTECTED_MINTS } from "./config";
+import { IMITATION_TARGETS, LINK_DOMAINS, PROTECTED_MINTS, SCAM_WORDS } from "./config";
 
 export type * from "./ports";
 
@@ -156,6 +156,12 @@ function judge(info: TokenInfo | null): Verdict {
   }
   const imitated = info && imitatedToken(info);
   if (imitated) return scam(`This pretends to be ${imitated}, but it isn't the real one.`);
+  if (info && [info.name, info.symbol].some(hasLink)) {
+    return scam("Its name sends you to a website. That's a common trick to empty wallets.");
+  }
+  if (info && [info.name, info.symbol].some(hasScamWord)) {
+    return scam("It says you can claim a prize. That's a common trick to empty wallets.");
+  }
   return { category: { name: "dust", provisional: true }, reason: "Checking sale price…" };
 }
 
@@ -175,6 +181,20 @@ function imitatedToken({ name, symbol }: TokenInfo): string | undefined {
     }
   }
   return undefined;
+}
+
+const LINK_PATTERN = new RegExp(
+  `https?://|www\\.|\\b[a-z0-9-]+\\.(?:${LINK_DOMAINS.join("|")})\\b`,
+  "i",
+);
+const SCAM_WORD_PATTERN = new RegExp(`\\b(?:${SCAM_WORDS.join("|")})`, "i");
+
+function hasLink(text: string): boolean {
+  return LINK_PATTERN.test(text);
+}
+
+function hasScamWord(text: string): boolean {
+  return SCAM_WORD_PATTERN.test(text);
 }
 
 function normalise(text: string): string {
