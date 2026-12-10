@@ -1,0 +1,163 @@
+/**
+ * The real chain: simulates through the RPC, signs with the connected wallet, sends and confirms
+ * through the RPC. Also the RPC's recent priority fees for the engine.
+ *
+ * Blockhashes last about 30 s now, so one is fetched right before the wallet prompt and, if it
+ * expires before a transaction lands, that transaction is rebuilt and approved again once.
+ */
+import {
+  Connection,
+  PublicKey,
+  TransactionExpiredBlockheightExceededError,
+  TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
+  type SendOptions,
+} from "@solana/web3.js";
+import type { Address, PlannedTransaction, PriorityFees } from "@/engine";
+import type { Chain, SendOutcome } from "../chain";
+
+/** The parts of the wallet adapter's `useWallet()` that signing needs. */
+export interface WalletSigner {
+  /** Undefined when the wallet can't sign several at once (e.g. some Android wallets over MWA). */
+  signAllTransactions?: <T extends VersionedTransaction>(transactions: T[]) => Promise<T[]>;
+  sendTransaction: (transaction: VersionedTransaction, connection: Connection, options?: SendOptions) => Promise<string>;
+}
+
+/** Stop and rebuild instead of sending when this few blocks of a blockhash's life are left. */
+const EXPIRY_MARGIN_BLOCKS = 20;
+
+export function createRpcPriorityFees(connection: Connection): PriorityFees {
+  return {
+    async getRecentPrioritizationFees(writableAccounts) {
+      const fees = await connection.getRecentPrioritizationFees({
+        lockedWritableAccounts: writableAccounts.map((address) => new PublicKey(address)),
+      });
+      return fees.map((fee) => fee.prioritizationFee);
+    },
+  };
+}
+
+export function createRpcChain(connection: Connection, wallet: WalletSigner): Chain {
+  return {
+    async simulate(owner, transactions) {
+      const errors: unknown[] = [];
+      // One at a time: public RPCs rate-limit bursts.
+      for (const tx of transactions) {
+        const { value } = await connection.simulateTransaction(compile(owner, tx, PublicKey.default.toBase58()), {
+          sigVerify: false,
+          replaceRecentBlockhash: true,
+          commitment: "confirmed",
+        });
+        errors.push(value.err ?? null);
+      }
+      return errors;
+    },
+
+    async signAndSend(owner, transactions) {
+      const outcomes: SendOutcome[] = new Array(transactions.length);
+      let pending = transactions.map((_, i) => i);
+      for (let attempt = 0; attempt < 2 && pending.length > 0; attempt++) {
+        const lastAttempt = attempt === 1;
+        const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+        const compiled = pending.map((i) => compile(owner, transactions[i], blockhash));
+        const confirm = async (signature: string): Promise<SendOutcome> => {
+          const { value } = await connection.confirmTransaction(
+            { signature, blockhash, lastValidBlockHeight },
+            "confirmed",
+          );
+          return value.err ? { status: "failed", signature, error: value.err } : { status: "done", signature };
+        };
+
+        let results: PromiseSettledResult<SendOutcome>[];
+        if (wallet.signAllTransactions) {
+          let signed: VersionedTransaction[];
+          try {
+            signed = await wallet.signAllTransactions(compiled);
+          } catch (error) {
+            for (const i of pending) outcomes[i] = { status: "failed", reason: walletReason(error) };
+            return outcomes;
+          }
+          // A slow approval can outlast the blockhash: rebuild now rather than send something that can't land.
+          if (!lastAttempt && (await connection.getBlockHeight("confirmed")) > lastValidBlockHeight - EXPIRY_MARGIN_BLOCKS) {
+            continue;
+          }
+          results = await Promise.allSettled(
+            // Send exactly what the wallet returned: it may have added its own checks.
+            signed.map(async (tx) => confirm(await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true, maxRetries: 3 }))),
+          );
+        } else {
+          // The wallet signs and sends each one itself: one prompt per transaction.
+          results = [];
+          for (const [k, tx] of compiled.entries()) {
+            try {
+              results.push({ status: "fulfilled", value: await confirm(await wallet.sendTransaction(tx, connection, { skipPreflight: true })) });
+            } catch (error) {
+              if (isExpired(error)) {
+                results.push({ status: "rejected", reason: error });
+                continue;
+              }
+              for (const i of pending.slice(k)) outcomes[i] = { status: "failed", reason: walletReason(error) };
+              pending = pending.slice(0, k);
+              break;
+            }
+          }
+        }
+
+        const expired: number[] = [];
+        results.forEach((result, k) => {
+          const i = pending[k];
+          if (result.status === "fulfilled") outcomes[i] = result.value;
+          else if (isExpired(result.reason)) expired.push(i);
+          else outcomes[i] = { status: "failed", reason: sendReason(result.reason) };
+        });
+        pending = expired;
+      }
+      for (const i of pending) outcomes[i] = { status: "failed", error: "BlockhashNotFound" };
+      return outcomes;
+    },
+
+    promptsFor(count) {
+      return wallet.signAllTransactions ? Math.min(count, 1) : count;
+    },
+
+    explorerUrl(signature) {
+      return `https://explorer.solana.com/tx/${signature}`;
+    },
+  };
+}
+
+/** A v0 transaction paid and signed by the owner alone, from the engine's instructions. */
+export function compile(owner: Address, tx: PlannedTransaction, blockhash: string): VersionedTransaction {
+  const message = new TransactionMessage({
+    payerKey: new PublicKey(owner),
+    recentBlockhash: blockhash,
+    instructions: tx.instructions.map(
+      (ix) =>
+        new TransactionInstruction({
+          programId: new PublicKey(ix.programId),
+          keys: ix.accounts.map((account) => ({ ...account, pubkey: new PublicKey(account.pubkey) })),
+          data: Buffer.from(ix.data, "base64"),
+        }),
+    ),
+  }).compileToV0Message();
+  return new VersionedTransaction(message);
+}
+
+function isExpired(error: unknown): boolean {
+  return (
+    error instanceof TransactionExpiredBlockheightExceededError ||
+    (error instanceof Error && error.name === "TransactionExpiredBlockheightExceededError")
+  );
+}
+
+function walletReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/reject|cancel|declin|denied/i.test(message)) return "You cancelled in your wallet. Nothing was sent.";
+  return "Your wallet couldn't sign this. Nothing was sent.";
+}
+
+function sendReason(error: unknown): string {
+  console.error(error);
+  return "Couldn't reach the network to send this. It may not have gone through; check before trying again.";
+}
