@@ -48,6 +48,20 @@ export interface Card {
   category?: CardCategory;
   /** One plain-language sentence explaining the verdict (or why the holding is Keep only). */
   reason: string;
+  /** The market data the verdict was built from (shown on /debug). */
+  market: CardMarketData;
+}
+
+export interface CardMarketData {
+  /** Token info and security data; null when there is none. */
+  info: TokenInfo | null;
+  priceUsd?: number;
+  /** Price × balance in USD: a first guess, never the Real sale value (ADR 0002). */
+  marketValueUsd: number;
+  /** The token's most liquid pool; null when it has none. */
+  topPool: Pool | null;
+  /** ISO 8601 time of the last trade, when one is known. */
+  lastTradeAt?: string;
 }
 
 export type CategoryName = "scam" | "dead" | "worth-keeping" | "sellable" | "dust";
@@ -155,6 +169,13 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
         rentLamports: account.rentLamports,
         keepOnly: holdingKeepOnly,
         ...verdict,
+        market: {
+          info,
+          ...(price && { priceUsd: price.priceUsd }),
+          marketValueUsd,
+          topPool,
+          ...(lastTradeAt && { lastTradeAt }),
+        },
       };
     }),
   );

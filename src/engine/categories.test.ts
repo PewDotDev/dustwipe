@@ -305,3 +305,18 @@ describe("Reason lines", () => {
     }
   });
 });
+
+describe("Market data on cards", () => {
+  it("each card carries the market data its verdict was built from", async () => {
+    const token = healthyToken("SeenMint", { priceUsd: 0.5, lastTradeAt: daysAgo(2) });
+    const [card] = await cardsFor({ SeenMint: token });
+
+    expect(card.market).toEqual({
+      info: token.info,
+      priceUsd: 0.5,
+      marketValueUsd: 5,
+      topPool: { address: "SeenMintPool", name: "HLTH / SOL", liquidityUsd: 250_000 },
+      lastTradeAt: daysAgo(2),
+    });
+  });
+});
