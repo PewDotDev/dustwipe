@@ -52,7 +52,7 @@ const HARMLESS_MINT_EXTENSIONS = new Set([
 /** Mint extensions that mark a Token-2022 NFT collection or collection member. */
 const NFT_GROUP_EXTENSIONS = new Set(["tokenGroup", "tokenGroupMember", "groupPointer", "groupMemberPointer"]);
 
-interface ParsedExtension {
+export interface ParsedExtension {
   extension: string;
   state?: Record<string, unknown>;
 }
@@ -172,8 +172,15 @@ export function createRpcWalletReader(rpcUrl: string): WalletReader {
   };
 }
 
-/** `mint` is null when the mint account no longer exists (it was closed). */
-function readExtensions(account: ParsedTokenAccountInfo, mint: ParsedMintInfo | null): TokenExtensions {
+/**
+ * What a token account's and its mint's Token-2022 extensions mean for removing the holding.
+ * `mint` is null when the mint account no longer exists (it was closed). Exported for the demo
+ * recording script, which reads real mints this way.
+ */
+export function readExtensions(
+  account: Pick<ParsedTokenAccountInfo, "owner" | "closeAuthority" | "extensions">,
+  mint: Pick<ParsedMintInfo, "extensions"> | null,
+): TokenExtensions {
   const extensions: TokenExtensions = {};
   const closeBlockers: string[] = [];
   const burnBlockers: string[] = [];

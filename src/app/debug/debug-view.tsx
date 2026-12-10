@@ -6,7 +6,7 @@ import { buildCards, type Card, type CleanupView, type SwapQuoter } from "@/engi
 import { createRpcWalletReader } from "@/adapters/rpc/wallet-reader";
 import { createMarketApi } from "@/adapters/market-api";
 import { createSwapApi } from "@/adapters/swap-api";
-import { DEMO_OWNER, createDemoAdapters } from "@/adapters/fixture";
+import { DEMO_OWNER, createDemoAdapters, loadDemoFixtures, recordedAt } from "@/adapters/fixture";
 import { CATEGORY_BADGES } from "../holding-card";
 import { Attribution } from "../attribution";
 import { RPC_URL } from "../rpc";
@@ -30,11 +30,13 @@ export function DebugView() {
     setInspection({ status: "loading", owner });
     try {
       const demo = owner === "demo";
-      const adapters = demo
-        ? createDemoAdapters()
+      const fixtures = demo ? await loadDemoFixtures() : undefined;
+      const adapters = fixtures
+        ? createDemoAdapters(fixtures)
         : { wallet: createRpcWalletReader(RPC_URL), market: createMarketApi(), quoter: liveQuoter };
       const walletOwner = demo ? DEMO_OWNER : owner;
-      const view = await buildCards({ owner: walletOwner, wallet: adapters.wallet, market: adapters.market });
+      const now = fixtures && recordedAt(fixtures);
+      const view = await buildCards({ owner: walletOwner, wallet: adapters.wallet, market: adapters.market, now });
       setInspection({ status: "done", owner: walletOwner, view, quoter: adapters.quoter });
     } catch (error) {
       setInspection({ status: "error", owner, message: error instanceof Error ? error.message : String(error) });

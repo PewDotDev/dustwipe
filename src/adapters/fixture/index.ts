@@ -1,6 +1,8 @@
 /**
  * Fixture adapters: implement the engine's three ports from recorded fixture files.
- * They drive demo mode (`?demo=1`) and the engine tests.
+ * They drive demo mode (`?demo=1`) and the engine tests. The demo wallet's fixtures are recorded
+ * from the live APIs by `npm run record:demo` (scripts/record-demo.ts) and loaded lazily, so they
+ * never weigh on pages that aren't in demo mode.
  */
 import type {
   Address,
@@ -13,9 +15,6 @@ import type {
   WalletReader,
 } from "@/engine";
 import { quoteFromJson, type SellQuoteJson } from "@/adapters/jupiter/wire";
-import demoWallet from "@/fixtures/demo/wallet.json";
-import demoMarket from "@/fixtures/demo/market.json";
-import demoQuotes from "@/fixtures/demo/quotes.json";
 
 /** Fixture file shapes: bigints are stored as decimal strings. */
 export interface WalletFixture {
@@ -40,6 +39,8 @@ export interface WalletFixture {
 }
 
 export interface MarketFixture {
+  /** ISO 8601 time the data was recorded: "now" for judging how long ago a token last traded. */
+  recordedAt?: string;
   solUsd: number;
   tokens: Record<
     Address,
@@ -58,15 +59,20 @@ export interface MarketFixture {
 export interface QuotesFixture {
   /** Recorded `/build` responses keyed by input mint, bigints as strings. */
   quotes: Record<Address, SellQuoteJson>;
+  /** Demo mode only: mints whose quote arrives late, failing twice before it comes through. */
+  late?: Address[];
 }
 
-export const DEMO_OWNER: Address = demoWallet.owner;
-
-export function createFixtureAdapters(fixtures: {
+export interface Fixtures {
   wallet: WalletFixture;
   market: MarketFixture;
   quotes: QuotesFixture;
-}): { wallet: WalletReader; market: MarketData; quoter: SwapQuoter } {
+}
+
+/** The synthetic demo wallet's owner: a made-up address nobody holds the keys to. */
+export const DEMO_OWNER: Address = "DemoWa11et1111111111111111111111111111111111";
+
+export function createFixtureAdapters(fixtures: Fixtures): { wallet: WalletReader; market: MarketData; quoter: SwapQuoter } {
   const wallet: WalletReader = {
     async getTokenAccounts(owner) {
       if (owner !== fixtures.wallet.owner) return [];
@@ -119,13 +125,60 @@ export function createFixtureAdapters(fixtures: {
   return { wallet, market, quoter };
 }
 
-/** Adapters for the tiny synthetic demo wallet. */
-export function createDemoAdapters() {
-  return createFixtureAdapters({
-    wallet: demoWallet,
-    market: demoMarket as MarketFixture,
-    quotes: demoQuotes as QuotesFixture,
-  });
+/** The demo wallet's recorded fixtures, loaded on demand. */
+export async function loadDemoFixtures(): Promise<Fixtures> {
+  const [wallet, market, quotes] = await Promise.all([
+    import("@/fixtures/demo/wallet.json"),
+    import("@/fixtures/demo/market.json"),
+    import("@/fixtures/demo/quotes.json"),
+  ]);
+  return {
+    wallet: wallet.default as WalletFixture,
+    market: market.default as MarketFixture,
+    quotes: quotes.default as QuotesFixture,
+  };
+}
+
+/** When the demo's data was recorded: demo mode judges trade ages as of then, so it never goes stale. */
+export function recordedAt(fixtures: Fixtures): Date | undefined {
+  return fixtures.market.recordedAt ? new Date(fixtures.market.recordedAt) : undefined;
+}
+
+export interface DemoTiming {
+  /** How long an ordinary quote takes. */
+  quoteMs: number;
+  /** How long a late quote takes, each time it is asked for. */
+  lateQuoteMs: number;
+  /** How many times a late quote fails before it comes through. */
+  lateFailures: number;
+}
+
+export const DEMO_TIMING: DemoTiming = { quoteMs: 400, lateQuoteMs: 5000, lateFailures: 2 };
+
+/**
+ * Adapters for demo mode: the fixtures, with quotes that take a moment to arrive, as real ones
+ * do. The mints marked late take longer and fail at first (as when Jupiter is busy), so a card
+ * stays on "Checking sale price…" and the review screen's Try again can be seen.
+ */
+export function createDemoAdapters(fixtures: Fixtures, timing: DemoTiming = DEMO_TIMING) {
+  const adapters = createFixtureAdapters(fixtures);
+  const late = new Set(fixtures.quotes.late ?? []);
+  const asked = new Map<Address, number>();
+  const quoter: SwapQuoter = {
+    async quoteSellAll(request) {
+      const isLate = late.has(request.mint);
+      await pause(isLate ? timing.lateQuoteMs : timing.quoteMs);
+      const attempt = (asked.get(request.mint) ?? 0) + 1;
+      asked.set(request.mint, attempt);
+      if (isLate && attempt <= timing.lateFailures) throw new Error("Sale prices are busy, retrying shortly");
+      return adapters.quoter.quoteSellAll(request);
+    },
+  };
+  return { ...adapters, quoter };
+}
+
+function pause(ms: number): Promise<void> {
+  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 }
 
 function toTokenAccount(raw: WalletFixture["tokenAccounts"][number]): TokenAccount {

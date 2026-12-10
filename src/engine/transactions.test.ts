@@ -19,8 +19,9 @@ import { quoteFromJson } from "../adapters/jupiter/wire";
 import { AddressLookupTableAccount, PublicKey, TransactionInstruction, TransactionMessage } from "@solana/web3.js";
 import {
   DEMO_OWNER,
-  createDemoAdapters,
   createFixtureAdapters,
+  loadDemoFixtures,
+  recordedAt,
   type MarketFixture,
   type QuotesFixture,
   type WalletFixture,
@@ -915,8 +916,9 @@ describe("the safety rule for Sells: a swap spends only the holding and pays out
 
 describe("the demo wallet's recorded Jupiter quotes", () => {
   it("become Sells that pass the safety rule, each closing its account", async () => {
-    const { wallet: reader, market, quoter } = createDemoAdapters();
-    const view = await buildCards({ owner: DEMO_OWNER, wallet: reader, market, now: NOW });
+    const fixtures = await loadDemoFixtures();
+    const { wallet: reader, market, quoter } = createFixtureAdapters(fixtures);
+    const view = await buildCards({ owner: DEMO_OWNER, wallet: reader, market, now: recordedAt(fixtures) });
     const cards = await Promise.all(view.cards.map((card) => confirmCard({ owner: DEMO_OWNER, card, quoter, solUsd: view.solUsd })));
     const sellables = cards.filter((card) => card.category?.name === "sellable" || card.category?.name === "worth-keeping");
     const events = sellables.map((card): QueueEvent => ({ type: "change-how", account: card.account, action: "sell" }));
