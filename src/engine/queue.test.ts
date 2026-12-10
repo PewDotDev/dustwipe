@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { applyQueueEvent, buildCards, confirmCard, startQueue, summariseQueue, type Card, type QueueEvent } from "./index";
+import {
+  createFixtureAdapters,
+  type MarketFixture,
+  type QuotesFixture,
+  type WalletFixture,
+} from "../adapters/fixture";
+
+type AccountFixture = WalletFixture["tokenAccounts"][number];
+type TokenMarket = MarketFixture["tokens"][string];
+type QuoteFixture = QuotesFixture["quotes"][string];
+
+const OWNER = "TestWa11et111111111111111111111111111111111";
+const NOW = new Date("2026-12-10T12:00:00Z");
+const SOL_USD = 150;
+const RENT = 2_039_280n;
+/** Rent − this holding's share of a batched burn transaction's fees. */
+const BURN_TOTAL = RENT - 13_125n;
+/** Quote out − the sell transaction's fees (5,000 base + 100,000 priority cap) + rent. */
+const sellTotal = (outLamports: bigint) => outLamports - 105_000n + RENT;
+
+function healthyToken(mint: string, overrides: Partial<TokenMarket> = {}): TokenMarket {
+  return {
+    info: {
+      mint,
+      name: `${mint} Token`,
+      symbol: mint.slice(0, 4).toUpperCase(),
+      gtScore: 75,
+      isHoneypot: "unknown",
+      freezeAuthority: false,
+      mintAuthority: false,
+    },
+    priceUsd: 0.5,
+    lastTradeAt: new Date(NOW.getTime() - 24 * 60 * 60 * 1000).toISOString(),
+    pools: [{ address: `${mint}Pool`, name: "TOKEN / SOL", liquidityUsd: 250_000 }],
+    trades: [],
+    ...overrides,
+  };
+}
+
+function scamToken(mint: string): TokenMarket {
+  return healthyToken(mint, {
+    info: { ...healthyToken(mint).info!, name: "Claim your airdrop", symbol: "CLAIM" },
+  });
+}
+
+function account(mint: string, overrides: Partial<AccountFixture> = {}): AccountFixture {
+  return {
+    address: `${mint}Account`,
+    mint,
+    amount: "10000000",
+    decimals: 6,
+    program: "token",
+    rentLamports: RENT.toString(),
+    frozen: false,
+    extensions: {},
+    nft: { supply: "1000000000000" },
+    ...overrides,
+  };
+}
+
+function quote(mint: string, outLamports: bigint): QuoteFixture {
+  const instruction = { programId: "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4", accounts: [], data: "" };
+  return {
+    inputMint: mint,
+    inAmount: "10000000",
+    outLamports: outLamports.toString(),
+    minOutLamports: outLamports.toString(),
+    priceImpact: 0,
+    computeBudgetInstructions: [],
+    setupInstructions: [],
+    swapInstruction: instruction,
+    otherInstructions: [],
+    addressLookupTables: {},
+  };
+}
+
+interface Holding {
+  token?: TokenMarket;
+  account?: Partial<AccountFixture>;
+  quote?: QuoteFixture;
+}
+
+/** Builds a wallet's cards (still Provisional) and a way to confirm them with their quotes. */
+async function wallet(holdings: Record<string, Holding>) {
+  const entries = Object.entries(holdings);
+  const { wallet, market, quoter } = createFixtureAdapters({
+    wallet: { owner: OWNER, tokenAccounts: entries.map(([mint, h]) => account(mint, h.account)) },
+    market: {
+      solUsd: SOL_USD,
+      tokens: Object.fromEntries(entries.filter(([, h]) => h.token).map(([mint, h]) => [mint, h.token!])),
+    },
+    quotes: { quotes: Object.fromEntries(entries.filter(([, h]) => h.quote).map(([mint, h]) => [mint, h.quote!])) },
+  });
+  const view = await buildCards({ owner: OWNER, wallet, market, now: NOW });
+  const confirmAll = (cards: Card[]) =>
+    Promise.all(cards.map((card) => confirmCard({ owner: OWNER, card, quoter, solUsd: view.solUsd })));
+  return { view, confirmed: await confirmAll(view.cards) };
+}
+
+const accountOf = (mint: string) => `${mint}Account`;
+const remove = (mint: string): QueueEvent => ({ type: "remove", account: accountOf(mint) });
+const keep = (mint: string): QueueEvent => ({ type: "keep", account: accountOf(mint) });
+const undo: QueueEvent = { type: "undo" };
+
+function play(view: Parameters<typeof startQueue>[0], events: QueueEvent[]) {
+  return events.reduce(applyQueueEvent, startQueue(view));
+}
+
+describe("the Queue and running totals", () => {
+  it("starts at 0 of N with nothing back yet", async () => {
+    const { view, confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Beta: { token: healthyToken("Beta"), quote: quote("Beta", 20_000_000n) },
+    });
+
+    expect(summariseQueue(startQueue(view), confirmed)).toMatchObject({
+      decided: 0,
+      total: 2,
+      backSoFarLamports: 0n,
+    });
+  });
+
+  it("removing a Sellable holding adds what selling returns, rent included; keeping adds nothing", async () => {
+    const { view, confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Beta: { token: healthyToken("Beta"), quote: quote("Beta", 20_000_000n) },
+    });
+
+    const state = play(view, [remove("Alpha"), keep("Beta")]);
+
+    expect(summariseQueue(state, confirmed)).toMatchObject({
+      decided: 2,
+      total: 2,
+      backSoFarLamports: sellTotal(30_000_000n),
+    });
+  });
+
+  it("undo takes back every swipe in turn, newest first, down to the start", async () => {
+    const { view, confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Beta: { token: healthyToken("Beta"), quote: quote("Beta", 20_000_000n) },
+      Gamma: { token: healthyToken("Gamma"), quote: quote("Gamma", 10_000_000n) },
+    });
+    const swiped = play(view, [remove("Alpha"), keep("Beta"), remove("Gamma")]);
+
+    const totals = [1, 2, 3, 4].map((undos) =>
+      summariseQueue(play(view, [remove("Alpha"), keep("Beta"), remove("Gamma"), ...Array(undos).fill(undo)]), confirmed),
+    );
+
+    expect(summariseQueue(swiped, confirmed).backSoFarLamports).toBe(sellTotal(30_000_000n) + sellTotal(10_000_000n));
+    expect(totals.map(({ decided, backSoFarLamports }) => ({ decided, backSoFarLamports }))).toEqual([
+      { decided: 2, backSoFarLamports: sellTotal(30_000_000n) },
+      { decided: 1, backSoFarLamports: sellTotal(30_000_000n) },
+      { decided: 0, backSoFarLamports: 0n },
+      { decided: 0, backSoFarLamports: 0n },
+    ]);
+  });
+
+  it("after an undo the same card is on screen again and can be swiped the other way", async () => {
+    const { view, confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Beta: { token: healthyToken("Beta"), quote: quote("Beta", 20_000_000n) },
+    });
+
+    const afterUndo = play(view, [remove("Alpha"), undo]);
+    const swipedAgain = applyQueueEvent(afterUndo, keep("Alpha"));
+
+    expect(summariseQueue(afterUndo, confirmed)).toMatchObject({ onScreen: accountOf("Alpha") });
+    expect(summariseQueue(swipedAgain, confirmed)).toMatchObject({
+      decided: 1,
+      backSoFarLamports: 0n,
+      onScreen: accountOf("Beta"),
+    });
+  });
+});

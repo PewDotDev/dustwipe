@@ -464,31 +464,72 @@ function formatUnits(amount: bigint, decimals: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Stage 2: swipe / undo / change-how events -> the Queue (not built yet)
+// Stage 2: swipe / undo / change-how events -> the Queue and running totals
 
+/**
+ * Events on the Queue. Cards are named by their token account, since one mint can have several.
+ * Nothing here touches the chain: the Queue is only settled into transactions at review.
+ */
 export type QueueEvent =
-  | { type: "remove"; mint: Address }
-  | { type: "keep"; mint: Address }
+  | { type: "remove"; account: Address }
+  | { type: "keep"; account: Address }
   | { type: "undo" }
-  | { type: "change-how"; mint: Address; action: "sell" | "burn-and-reclaim" | "keep" };
+  | { type: "change-how"; account: Address; action: "sell" | "burn-and-reclaim" | "keep" };
+
+/** One swipe, in the order the user made them. */
+export interface Swipe {
+  account: Address;
+  intent: "remove" | "keep";
+}
 
 export interface QueueState {
-  /** "X of N": cards decided so far. */
-  decided: number;
-  total: number;
-  /** "Back so far", in lamports. */
-  backSoFarLamports: bigint;
+  /** The deck's cards, by token account, in the order they are shown. */
+  readonly deck: readonly Address[];
+  /** Every swipe so far, oldest first; undo takes back the newest. */
+  readonly swipes: readonly Swipe[];
 }
 
 export function startQueue(view: CleanupView): QueueState {
-  void view;
-  throw new Error("Queue stage is not built yet");
+  return { deck: view.cards.map((card) => card.account), swipes: [] };
 }
 
 export function applyQueueEvent(state: QueueState, event: QueueEvent): QueueState {
-  void state;
-  void event;
-  throw new Error("Queue stage is not built yet");
+  switch (event.type) {
+    case "remove":
+    case "keep":
+      return { ...state, swipes: [...state.swipes, { account: event.account, intent: event.type }] };
+    case "undo":
+      return { ...state, swipes: state.swipes.slice(0, -1) };
+    case "change-how":
+      throw new Error("Change-how is not built yet");
+  }
+}
+
+export interface QueueSummary {
+  /** "X of N": cards decided so far, out of all cards in the deck. */
+  decided: number;
+  total: number;
+  /** "Back so far", in lamports, rent included. */
+  backSoFarLamports: bigint;
+  /** The token account of the card in front of the user; undefined once every card is decided. */
+  onScreen?: Address;
+}
+
+/**
+ * The Queue's running totals, judged against the latest version of each card (so a Remove
+ * swiped before its quote arrived counts for what the quote says once it does).
+ */
+export function summariseQueue(state: QueueState, cards: readonly Card[]): QueueSummary {
+  const byAccount = new Map(cards.map((card) => [card.account, card]));
+  let backSoFarLamports = 0n;
+  for (const swipe of state.swipes) {
+    const card = byAccount.get(swipe.account);
+    if (!card || swipe.intent !== "remove") continue;
+    if (card.sale) backSoFarLamports += card.sale.recommended === "sell" ? card.sale.sellTotalLamports : card.sale.burnTotalLamports;
+  }
+  const swiped = new Set(state.swipes.map((swipe) => swipe.account));
+  const onScreen = state.deck.find((account) => !swiped.has(account));
+  return { decided: state.swipes.length, total: state.deck.length, backSoFarLamports, onScreen };
 }
 
 // ---------------------------------------------------------------------------
