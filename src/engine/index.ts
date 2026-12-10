@@ -9,6 +9,8 @@
  */
 import type { Address, InstructionData, MarketData, SwapQuoter, TokenAccount, WalletReader } from "./ports";
 
+import { PROTECTED_MINTS } from "./config";
+
 export type * from "./ports";
 
 // ---------------------------------------------------------------------------
@@ -25,8 +27,18 @@ export interface Card {
   balance: string;
 }
 
+/** A holding Dustwipe saw and leaves alone without showing a card. */
+export interface KeptHolding {
+  mint: Address;
+  account: Address;
+  /** Balance in whole tokens, as an exact decimal string. */
+  balance: string;
+}
+
 export interface CleanupView {
   cards: Card[];
+  /** Protected tokens: no card, counted under "Keep N". */
+  protectedTokens: KeptHolding[];
 }
 
 export interface BuildCardsInput {
@@ -37,9 +49,23 @@ export interface BuildCardsInput {
 }
 
 export async function buildCards({ owner, wallet, market }: BuildCardsInput): Promise<CleanupView> {
-  const accounts = (await wallet.getTokenAccounts(owner)).filter((account) => !looksLikeNft(account));
+  const protectedTokens: KeptHolding[] = [];
+  const cardHoldings: TokenAccount[] = [];
+  for (const account of await wallet.getTokenAccounts(owner)) {
+    if (looksLikeNft(account)) continue;
+    if (Object.hasOwn(PROTECTED_MINTS, account.mint)) {
+      protectedTokens.push({
+        mint: account.mint,
+        account: account.address,
+        balance: formatUnits(account.amount, account.decimals),
+      });
+      continue;
+    }
+    cardHoldings.push(account);
+  }
+
   const cards = await Promise.all(
-    accounts.map(async (account): Promise<Card> => {
+    cardHoldings.map(async (account): Promise<Card> => {
       const info = await market.getTokenInfo(account.mint);
       return {
         mint: account.mint,
@@ -51,7 +77,7 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
       };
     }),
   );
-  return { cards };
+  return { cards, protectedTokens };
 }
 
 /** NFTs never get a card (decimals 0 with supply 1, collection/edition metadata, or a lone indivisible token). */

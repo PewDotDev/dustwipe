@@ -58,4 +58,26 @@ describe("reading holdings: what gets a card", () => {
 
     expect(view.cards.map((card) => card.account)).toEqual(["JunkAccount"]);
   });
+
+  it("gives Protected tokens (wrapped SOL, stablecoins, staked SOL) no card and keeps them", async () => {
+    const view = await readWallet(
+      holding({ address: "WsolAccount", mint: "So11111111111111111111111111111111111111112", decimals: 9 }),
+      holding({ address: "UsdcAccount", mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" }),
+      holding({
+        address: "PyusdAccount",
+        mint: "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+        program: "token-2022",
+      }),
+      holding({ address: "JitoSolAccount", mint: "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn", decimals: 9 }),
+      holding({ address: "JunkAccount" }),
+    );
+
+    expect(view.cards.map((card) => card.account)).toEqual(["JunkAccount"]);
+    expect(view.protectedTokens.map((token) => token.account)).toEqual([
+      "WsolAccount",
+      "UsdcAccount",
+      "PyusdAccount",
+      "JitoSolAccount",
+    ]);
+  });
 });
