@@ -5,10 +5,14 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { buildCards, type CleanupView } from "@/engine";
 import { createRpcWalletReader } from "@/adapters/rpc/wallet-reader";
 import { createMarketApi } from "@/adapters/market-api";
+import { createSwapApi } from "@/adapters/swap-api";
 import { HoldingCard, shortAddress } from "../holding-card";
 import { RPC_URL } from "../rpc";
 import { Attribution } from "../attribution";
 import { ConnectWallet, useMounted } from "./connect-wallet";
+import { useConfirmedCards } from "../use-confirmed-cards";
+
+const quoter = createSwapApi();
 
 /** Connect options until a wallet is connected, then that wallet's holdings. */
 export function WalletPanel() {
@@ -38,6 +42,7 @@ type Reading = { status: "loading" } | { status: "error"; message: string } | { 
 
 function WalletHoldings({ owner }: { owner: string }) {
   const [reading, setReading] = useState<Reading>({ status: "loading" });
+  const { cards } = useConfirmedCards(reading.status === "done" ? reading.view : undefined, { owner, quoter });
 
   useEffect(() => {
     let cancelled = false;
@@ -65,7 +70,7 @@ function WalletHoldings({ owner }: { owner: string }) {
     return <p className="text-muted">Couldn&apos;t read your wallet. Please try again. ({reading.message})</p>;
   }
 
-  const { cards, protectedTokens, emptyAccounts } = reading.view;
+  const { protectedTokens, emptyAccounts } = reading.view;
   const emptyRent = emptyAccounts.reduce((sum, { rentLamports }) => sum + rentLamports, 0n);
   const cantRemove = cards.filter((card) => card.keepOnly).length;
   return (

@@ -38,8 +38,27 @@ export function HoldingCard({ card }: { card: Card }) {
         {card.balance} {symbol}
       </p>
       <p className="mt-2 text-sm text-muted">{card.reason}</p>
+      {card.sale?.quote && (
+        <p className="mt-2 text-sm tabular-nums">
+          Sell +{formatSol(card.sale.sellTotalLamports)} SOL · Burn &amp; reclaim +{formatSol(card.sale.burnTotalLamports)} SOL
+          <span className="text-muted"> (rent included)</span>
+        </p>
+      )}
+      {card.market.priceSource === "jupiter" && (
+        <p className="mt-2 text-xs text-muted">
+          Price from{" "}
+          <a href="https://jup.ag" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            Jupiter
+          </a>
+        </p>
+      )}
     </li>
   );
+}
+
+/** Lamports as SOL, to 4 decimal places; negative totals show as 0 gained. */
+export function formatSol(lamports: bigint): string {
+  return (Number(lamports > 0n ? lamports : 0n) / 1e9).toFixed(4);
 }
 
 export function shortAddress(address: string): string {

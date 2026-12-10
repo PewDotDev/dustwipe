@@ -2,19 +2,23 @@
 
 import { useState, type FormEvent } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { buildCards, type CleanupView } from "@/engine";
+import { buildCards, type Card, type CleanupView, type SwapQuoter } from "@/engine";
 import { createRpcWalletReader } from "@/adapters/rpc/wallet-reader";
 import { createMarketApi } from "@/adapters/market-api";
+import { createSwapApi } from "@/adapters/swap-api";
 import { DEMO_OWNER, createDemoAdapters } from "@/adapters/fixture";
 import { CATEGORY_BADGES } from "../holding-card";
 import { Attribution } from "../attribution";
 import { RPC_URL } from "../rpc";
+import { useConfirmedCards } from "../use-confirmed-cards";
+
+const liveQuoter = createSwapApi();
 
 type Inspection =
   | { status: "idle" }
   | { status: "loading"; owner: string }
   | { status: "error"; owner: string; message: string }
-  | { status: "done"; owner: string; view: CleanupView };
+  | { status: "done"; owner: string; view: CleanupView; quoter: SwapQuoter };
 
 /** Read-only: reads a wallet and shows each holding's raw data, Category and reason line. */
 export function DebugView() {
@@ -28,9 +32,10 @@ export function DebugView() {
       const demo = owner === "demo";
       const adapters = demo
         ? createDemoAdapters()
-        : { wallet: createRpcWalletReader(RPC_URL), market: createMarketApi() };
-      const view = await buildCards({ owner: demo ? DEMO_OWNER : owner, ...adapters });
-      setInspection({ status: "done", owner, view });
+        : { wallet: createRpcWalletReader(RPC_URL), market: createMarketApi(), quoter: liveQuoter };
+      const walletOwner = demo ? DEMO_OWNER : owner;
+      const view = await buildCards({ owner: walletOwner, wallet: adapters.wallet, market: adapters.market });
+      setInspection({ status: "done", owner: walletOwner, view, quoter: adapters.quoter });
     } catch (error) {
       setInspection({ status: "error", owner, message: error instanceof Error ? error.message : String(error) });
     }
@@ -77,13 +82,16 @@ export function DebugView() {
           Couldn&apos;t read {inspection.owner}: {inspection.message}
         </p>
       )}
-      {inspection.status === "done" && <Report view={inspection.view} />}
+      {inspection.status === "done" && (
+        <Report view={inspection.view} owner={inspection.owner} quoter={inspection.quoter} />
+      )}
     </div>
   );
 }
 
-function Report({ view }: { view: CleanupView }) {
-  const { cards, protectedTokens, emptyAccounts } = view;
+function Report({ view, owner, quoter }: { view: CleanupView; owner: string; quoter: SwapQuoter }) {
+  const { protectedTokens, emptyAccounts } = view;
+  const { cards, failed } = useConfirmedCards(view, { owner, quoter });
   return (
     <section className="flex flex-col gap-4">
       <p className="text-sm text-muted">
@@ -96,6 +104,7 @@ function Report({ view }: { view: CleanupView }) {
               <th className="p-2">Token</th>
               <th className="p-2">Category</th>
               <th className="p-2">Reason line</th>
+              <th className="p-2">Quote</th>
               <th className="p-2">Raw data</th>
             </tr>
           </thead>
@@ -112,8 +121,14 @@ function Report({ view }: { view: CleanupView }) {
                   {card.category
                     ? `${CATEGORY_BADGES[card.category.name].label}${card.category.provisional ? " (provisional)" : ""}`
                     : `Keep only (${card.keepOnly?.reason})`}
+                  {failed.has(card.account) && <div className="text-pink-300">quote failed</div>}
                 </td>
                 <td className="p-2">{card.reason}</td>
+                <td className="p-2">
+                  <pre className="max-w-xs overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-surface p-2 text-xs">
+                    {quoteSummary(card)}
+                  </pre>
+                </td>
                 <td className="p-2">
                   <pre className="max-w-md overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-surface p-2 text-xs">
                     {toJson({
@@ -139,6 +154,23 @@ function Report({ view }: { view: CleanupView }) {
       <Attribution />
     </section>
   );
+}
+
+/** The quote and sell-vs-burn totals, without the instructions. */
+function quoteSummary({ sale, category }: Card): string {
+  if (!sale) return category?.provisional ? "waiting…" : "not asked (Category already final)";
+  const { quote, ...totals } = sale;
+  return toJson({
+    ...(quote
+      ? {
+          inAmount: quote.inAmount,
+          outLamports: quote.outLamports,
+          minOutLamports: quote.minOutLamports,
+          priceImpact: quote.priceImpact,
+        }
+      : { quote: "no route" }),
+    ...totals,
+  });
 }
 
 function toJson(value: unknown): string {
