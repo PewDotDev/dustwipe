@@ -130,4 +130,16 @@ describe("reading holdings: what gets a card", () => {
     ]);
     expect(view.emptyAccounts).toEqual([]);
   });
+
+  it("records each holding's actual rent, not a fixed amount", async () => {
+    const view = await readWallet(
+      holding({ address: "PlainAccount", rentLamports: "2039280" }),
+      holding({ address: "BiggerToken2022Account", program: "token-2022", rentLamports: "2157600" }),
+    );
+
+    expect(view.cards.map(({ account, rentLamports }) => ({ account, rentLamports }))).toEqual([
+      { account: "PlainAccount", rentLamports: 2039280n },
+      { account: "BiggerToken2022Account", rentLamports: 2157600n },
+    ]);
+  });
 });
