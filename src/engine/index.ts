@@ -33,6 +33,15 @@ export interface Card {
   imageUrl?: string;
   /** Balance in whole tokens, as an exact decimal string. */
   balance: string;
+  /** The account's actual lamport balance (its Rent). */
+  rentLamports: bigint;
+  /** Set when the only possible Action is Keep, with the line shown on the card. */
+  keepOnly?: KeepOnly;
+}
+
+export interface KeepOnly {
+  reason: "frozen";
+  message: string;
 }
 
 /** A holding Dustwipe saw and leaves alone without showing a card. */
@@ -72,7 +81,7 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
   const emptyAccounts: EmptyAccount[] = [];
   const cardHoldings: TokenAccount[] = [];
   for (const account of await wallet.getTokenAccounts(owner)) {
-    if (account.amount === 0n) {
+    if (account.amount === 0n && !account.frozen) {
       emptyAccounts.push({
         account: account.address,
         mint: account.mint,
@@ -103,10 +112,20 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
         symbol: info?.symbol ?? account.mint,
         imageUrl: info?.imageUrl,
         balance: formatUnits(account.amount, account.decimals),
+        rentLamports: account.rentLamports,
+        keepOnly: keepOnly(account),
       };
     }),
   );
   return { cards, protectedTokens, emptyAccounts };
+}
+
+const FROZEN_MESSAGE =
+  "The token's creator froze this in your wallet. Nothing can remove it, but it can't harm you.";
+
+function keepOnly(account: TokenAccount): KeepOnly | undefined {
+  if (account.frozen) return { reason: "frozen", message: FROZEN_MESSAGE };
+  return undefined;
 }
 
 /** NFTs never get a card (decimals 0 with supply 1, collection/edition metadata, or a lone indivisible token). */

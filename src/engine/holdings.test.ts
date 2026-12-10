@@ -113,4 +113,21 @@ describe("reading holdings: what gets a card", () => {
       },
     ]);
   });
+
+  it("marks a Frozen holding Keep only and explains why, even when its account is empty", async () => {
+    const view = await readWallet(
+      holding({ address: "FrozenJunk", frozen: true }),
+      holding({ address: "FrozenEmpty", amount: "0", frozen: true }),
+      holding({ address: "JunkAccount" }),
+    );
+
+    const frozenMessage =
+      "The token's creator froze this in your wallet. Nothing can remove it, but it can't harm you.";
+    expect(view.cards.map(({ account, keepOnly }) => ({ account, keepOnly }))).toEqual([
+      { account: "FrozenJunk", keepOnly: { reason: "frozen", message: frozenMessage } },
+      { account: "FrozenEmpty", keepOnly: { reason: "frozen", message: frozenMessage } },
+      { account: "JunkAccount", keepOnly: undefined },
+    ]);
+    expect(view.emptyAccounts).toEqual([]);
+  });
 });
