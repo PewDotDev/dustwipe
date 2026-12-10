@@ -7,22 +7,24 @@ import {
   assertSafePlan,
   buildTransactions,
   explainFailure,
+  withSimulatedComputeUnits,
   type Address,
   type PlannedTransaction,
   type PriorityFees,
   type Review,
+  type SwapQuoter,
   type TransactionPlan,
 } from "@/engine";
 import type { Chain } from "@/adapters/chain";
 
-/** Holdings left out because their transaction would fail. */
+/** Holdings left out because their transaction would fail, or because a Sell can't go ahead now. */
 export interface Dropped {
   accounts: Address[];
   reason: string;
 }
 
 export interface Prepared {
-  /** What the approve button sends (Sells, until they are built, are listed but not ready). */
+  /** What the approve button sends, with compute unit limits from simulation. */
   plan: TransactionPlan;
   dropped: Dropped[];
 }
@@ -31,30 +33,39 @@ export interface Prepared {
 const MAX_ROUNDS = 4;
 
 /**
- * Builds and simulates the transactions. When a simulation points at one holding, only that
- * holding is dropped and the rest are rebuilt; otherwise the whole transaction is dropped.
+ * Builds the transactions (Sells with fresh Jupiter quotes) and simulates them. When a
+ * simulation points at one holding, only that holding is dropped and the rest are rebuilt;
+ * otherwise the whole transaction is dropped. Once everything passes, each transaction's compute
+ * unit limit is set from what its simulation used. Closes of sold accounts that run after their
+ * sale can't be simulated beforehand and are sent as built.
  */
 export async function prepareTransactions({
   owner,
   review,
   fees,
+  quoter,
   chain,
   only,
 }: {
   owner: Address;
   review: Review;
   fees: PriorityFees;
+  quoter: SwapQuoter;
   chain: Chain;
   only?: readonly Address[];
 }): Promise<Prepared> {
   const dropped: Dropped[] = [];
   let included = only;
   for (let round = 0; ; round++) {
-    const plan = await buildTransactions({ owner, review, fees, only: included });
-    const ready = plan.transactions.filter((tx) => tx.ready);
-    const errors = await chain.simulate(owner, ready);
-    const failing = ready.flatMap((tx, i) => (errors[i] ? [{ tx, error: errors[i] }] : []));
-    if (failing.length === 0) return { plan, dropped };
+    const plan = await buildTransactions({ owner, review, fees, quoter, only: included });
+    dropped.push(...plan.leftOut);
+    const checked = plan.transactions.filter((tx) => !tx.afterSale);
+    const simulations = await chain.simulate(owner, checked);
+    const failing = checked.flatMap((tx, i) => (simulations[i].error ? [{ tx, error: simulations[i].error }] : []));
+    if (failing.length === 0) {
+      const units = plan.transactions.map((tx) => simulations[checked.indexOf(tx)]?.unitsConsumed);
+      return { plan: withSimulatedComputeUnits({ ...plan, leftOut: [] }, units), dropped };
+    }
 
     const excluded = new Set<Address>();
     for (const { tx, error } of failing) {
@@ -65,8 +76,8 @@ export async function prepareTransactions({
       for (const a of accounts) excluded.add(a);
     }
     const all = plan.transactions.flatMap((tx) => tx.holdings);
-    included = all.filter((account) => !excluded.has(account));
-    if (included.length === 0) return { plan: { transactions: [] }, dropped };
+    included = [...new Set(all)].filter((account) => !excluded.has(account));
+    if (included.length === 0) return { plan: { transactions: [], leftOut: [] }, dropped };
   }
 }
 
@@ -78,9 +89,7 @@ export interface TransactionResult {
   explorerUrl?: string;
 }
 
-const SELL_NOT_READY = "Selling isn't connected yet, so nothing was sent for this one.";
-
-/** One approval in the wallet for everything ready to send, then send and confirm. */
+/** One approval in the wallet for everything in the plan, then send and confirm. */
 export async function approveTransactions({
   owner,
   plan,
@@ -92,16 +101,34 @@ export async function approveTransactions({
 }): Promise<TransactionResult[]> {
   // The engine checked this when it built the plan; check again right before the wallet sees it.
   assertSafePlan(owner, plan);
-  const ready = plan.transactions.filter((tx) => tx.ready);
-  const outcomes = ready.length > 0 ? await chain.signAndSend(owner, ready) : [];
-  return plan.transactions.map((transaction) => {
-    if (!transaction.ready) return { transaction, status: "failed", reason: SELL_NOT_READY };
-    const outcome = outcomes[ready.indexOf(transaction)];
+  const outcomes = plan.transactions.length > 0 ? await chain.signAndSend(owner, plan.transactions) : [];
+  return plan.transactions.map((transaction, i) => {
+    const outcome = outcomes[i];
     const explorerUrl = outcome.signature ? chain.explorerUrl(outcome.signature) : undefined;
     if (outcome.status === "done") return { transaction, status: "done", explorerUrl };
     const reason = outcome.reason ?? explainFailure(transaction, outcome.error).reason;
     return { transaction, status: "failed", reason, explorerUrl };
   });
+}
+
+/**
+ * Sells are quoted again right before the wallet is asked: a quote is only good for seconds, and
+ * the review may have been open for minutes. Burns and closes don't go stale and are sent as checked.
+ */
+export async function refreshSells({
+  prepared,
+  ...input
+}: {
+  prepared: Prepared;
+  owner: Address;
+  review: Review;
+  fees: PriorityFees;
+  quoter: SwapQuoter;
+  chain: Chain;
+}): Promise<Prepared> {
+  if (!prepared.plan.transactions.some((tx) => tx.kind === "sell")) return prepared;
+  const fresh = await prepareTransactions({ ...input, only: prepared.plan.transactions.flatMap((tx) => tx.holdings) });
+  return { plan: fresh.plan, dropped: [...prepared.dropped, ...fresh.dropped] };
 }
 
 /** The review without the dropped holdings, so its totals count only what will be sent. */

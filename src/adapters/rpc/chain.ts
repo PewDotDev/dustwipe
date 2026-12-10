@@ -6,6 +6,7 @@
  * expires before a transaction lands, that transaction is rebuilt and approved again once.
  */
 import {
+  AddressLookupTableAccount,
   Connection,
   PublicKey,
   TransactionExpiredBlockheightExceededError,
@@ -15,7 +16,7 @@ import {
   type SendOptions,
 } from "@solana/web3.js";
 import type { Address, PlannedTransaction, PriorityFees } from "@/engine";
-import type { Chain, SendOutcome } from "../chain";
+import type { Chain, SendOutcome, Simulation } from "../chain";
 
 /** The parts of the wallet adapter's `useWallet()` that signing needs. */
 export interface WalletSigner {
@@ -41,7 +42,7 @@ export function createRpcPriorityFees(connection: Connection): PriorityFees {
 export function createRpcChain(connection: Connection, wallet: WalletSigner): Chain {
   return {
     async simulate(owner, transactions) {
-      const errors: unknown[] = [];
+      const simulations: Simulation[] = [];
       // One at a time: public RPCs rate-limit bursts.
       for (const tx of transactions) {
         const { value } = await connection.simulateTransaction(compile(owner, tx, PublicKey.default.toBase58()), {
@@ -49,9 +50,9 @@ export function createRpcChain(connection: Connection, wallet: WalletSigner): Ch
           replaceRecentBlockhash: true,
           commitment: "confirmed",
         });
-        errors.push(value.err ?? null);
+        simulations.push({ error: value.err ?? null, unitsConsumed: value.unitsConsumed });
       }
-      return errors;
+      return simulations;
     },
 
     async signAndSend(owner, transactions) {
@@ -82,10 +83,16 @@ export function createRpcChain(connection: Connection, wallet: WalletSigner): Ch
           if (!lastAttempt && (await connection.getBlockHeight("confirmed")) > lastValidBlockHeight - EXPIRY_MARGIN_BLOCKS) {
             continue;
           }
-          results = await Promise.allSettled(
-            // Send exactly what the wallet returned: it may have added its own checks.
-            signed.map(async (tx) => confirm(await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true, maxRetries: 3 }))),
-          );
+          // Send exactly what the wallet returned: it may have added its own checks. Closes of
+          // sold accounts go once the sales have landed: until then those accounts aren't empty.
+          const send = async (tx: VersionedTransaction) =>
+            confirm(await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true, maxRetries: 3 }));
+          results = new Array(signed.length);
+          for (const wave of [false, true]) {
+            const ks = signed.flatMap((_, k) => (Boolean(transactions[pending[k]].afterSale) === wave ? [k] : []));
+            const settled = await Promise.allSettled(ks.map((k) => send(signed[k])));
+            settled.forEach((result, j) => (results[ks[j]] = result));
+          }
         } else {
           // The wallet signs and sends each one itself: one prompt per transaction.
           results = [];
@@ -127,8 +134,21 @@ export function createRpcChain(connection: Connection, wallet: WalletSigner): Ch
   };
 }
 
-/** A v0 transaction paid and signed by the owner alone, from the engine's instructions. */
+/** A v0 transaction paid and signed by the owner alone, from the engine's instructions and lookup tables. */
 export function compile(owner: Address, tx: PlannedTransaction, blockhash: string): VersionedTransaction {
+  // Jupiter hands the tables over already resolved, so there is nothing to fetch.
+  const lookupTables = Object.entries(tx.addressLookupTables).map(
+    ([table, addresses]) =>
+      new AddressLookupTableAccount({
+        key: new PublicKey(table),
+        state: {
+          deactivationSlot: 2n ** 64n - 1n,
+          lastExtendedSlot: 0,
+          lastExtendedSlotStartIndex: 0,
+          addresses: addresses.map((address) => new PublicKey(address)),
+        },
+      }),
+  );
   const message = new TransactionMessage({
     payerKey: new PublicKey(owner),
     recentBlockhash: blockhash,
@@ -140,7 +160,7 @@ export function compile(owner: Address, tx: PlannedTransaction, blockhash: strin
           data: Buffer.from(ix.data, "base64"),
         }),
     ),
-  }).compileToV0Message();
+  }).compileToV0Message(lookupTables);
   return new VersionedTransaction(message);
 }
 

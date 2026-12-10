@@ -71,8 +71,12 @@ function account(mint: string, overrides: Partial<AccountFixture> = {}): Account
   };
 }
 
+/** A Jupiter /build answer selling the whole holding for SOL into the owner's own wrapped-SOL account (route_v2). */
 function quote(mint: string, outLamports: bigint): QuoteFixture {
-  const instruction = { programId: "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4", accounts: [], data: "" };
+  const meta = (pubkey: string, isSigner = false, isWritable = false) => ({ pubkey, isSigner, isWritable });
+  const ownerWsol = `${OWNER}Wsol`;
+  const routeV2 = [0xbb, 0x64, 0xfa, 0xcc, 0x31, 0xc4, 0xaf, 0x14];
+  const amounts = [...u64le(10_000_000n), ...u64le(outLamports), 50, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   return {
     inputMint: mint,
     inAmount: "10000000",
@@ -80,11 +84,25 @@ function quote(mint: string, outLamports: bigint): QuoteFixture {
     minOutLamports: outLamports.toString(),
     priceImpact: 0,
     computeBudgetInstructions: [],
-    setupInstructions: [],
-    swapInstruction: instruction,
+    setupInstructions: [
+      {
+        programId: "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+        accounts: [meta(OWNER, true, true), meta(ownerWsol, false, true), meta(OWNER), meta("So11111111111111111111111111111111111111112")],
+        data: "AQ==",
+      },
+    ],
+    swapInstruction: {
+      programId: "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
+      accounts: [meta(OWNER, true), meta(`${mint}Account`, false, true), meta(ownerWsol, false, true)],
+      data: Buffer.from([...routeV2, ...amounts]).toString("base64"),
+    },
     otherInstructions: [],
     addressLookupTables: {},
   };
+}
+
+function u64le(value: bigint): number[] {
+  return Array.from({ length: 8 }, (_, i) => Number((value >> BigInt(8 * i)) & 0xffn));
 }
 
 interface Holding {
@@ -157,7 +175,7 @@ const quietFees: PriorityFees = { getRecentPrioritizationFees: async () => [] };
 
 describe("what the user gets back", () => {
   it("is every row's total less the plan's network fees, in SOL and US dollars, approved as N transactions", async () => {
-    const { view, confirmed } = await wallet(
+    const { view, confirmed, quoter } = await wallet(
       {
         Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
         Scam: { token: scamToken("Scam") },
@@ -166,33 +184,33 @@ describe("what the user gets back", () => {
       { solUsd: 200 },
     );
     const review = reviewQueue(play(view, [remove("Alpha"), remove("Scam")]), view, confirmed);
-    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees });
+    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees, quoter });
 
     const totals = reviewTotals(review, plan, view.solUsd);
 
-    // The sale is its own transaction (5,000 base + the 100,000 priority cap until sells are built);
-    // the burn and the close share one at the 5,000 base fee.
-    // 30,000,000 sold + 3 × 2,039,280 rent − 110,000 fees = 36,007,840 lamports.
+    // The sale is its own transaction, the burn and the close share one: 5,000 base fee each,
+    // with no priority fee when nobody has paid one lately.
+    // 30,000,000 sold + 3 × 2,039,280 rent − 10,000 fees = 36,107,840 lamports.
     expect(totals).toMatchObject({
-      networkFeesLamports: 110_000n,
-      youGetBackLamports: 36_007_840n,
+      networkFeesLamports: 10_000n,
+      youGetBackLamports: 36_107_840n,
       transactions: 2,
       canApprove: true,
     });
-    expect(totals.youGetBackUsd).toBeCloseTo(7.201568, 6);
+    expect(totals.youGetBackUsd).toBeCloseTo(7.221568, 6);
   });
 });
 
 describe("Removes swiped before their quote arrived", () => {
   it("are unsettled on review until settled, and can't be approved until then", async () => {
-    const { view } = await wallet({
+    const { view, quoter } = await wallet({
       Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
     });
     const review = reviewQueue(play(view, [remove("Alpha")]), view, view.cards);
 
     expect(accounts(review.unsettled)).toEqual([accountOf("Alpha")]);
     expect(review.sell.items).toEqual([]);
-    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees });
+    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees, quoter });
     expect(reviewTotals(review, plan, view.solUsd).canApprove).toBe(false);
   });
 
@@ -249,7 +267,7 @@ describe("Removes swiped before their quote arrived", () => {
 
     expect(failed).toEqual([accountOf("Alpha")]);
     expect(accounts(review.unsettled)).toEqual([accountOf("Alpha")]);
-    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees });
+    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees, quoter: down });
     expect(reviewTotals(review, plan, view.solUsd).canApprove).toBe(false);
   });
 });

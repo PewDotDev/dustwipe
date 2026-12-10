@@ -11,9 +11,18 @@ import {
   type QueueState,
   type Review,
   type ReviewItem,
+  type SwapQuoter,
 } from "@/engine";
 import type { Chain } from "@/adapters/chain";
-import { approveTransactions, prepareTransactions, withoutHoldings, type Prepared, type TransactionResult } from "./approve";
+import {
+  approveTransactions,
+  prepareTransactions,
+  refreshSells,
+  withoutHoldings,
+  type Dropped,
+  type Prepared,
+  type TransactionResult,
+} from "./approve";
 import { ResultsScreen } from "./results-screen";
 import { CATEGORY_BADGES, displaySymbol, formatSol, formatUsd } from "../holding-card";
 import { Attribution } from "../attribution";
@@ -39,6 +48,7 @@ export function ReviewScreen({
   owner,
   chain,
   fees,
+  quoter,
   settling,
   settleFailed,
   onRetrySettle,
@@ -51,6 +61,7 @@ export function ReviewScreen({
   owner: string;
   chain: Chain;
   fees: PriorityFees;
+  quoter: SwapQuoter;
   settling: boolean;
   settleFailed: boolean;
   onRetrySettle: () => void;
@@ -63,14 +74,14 @@ export function ReviewScreen({
   const [preparing, setPreparing] = useState<Preparing>({ status: "preparing", key });
   const [attempt, setAttempt] = useState(0);
   const [approving, setApproving] = useState(false);
-  const [results, setResults] = useState<TransactionResult[] | null>(null);
+  const [results, setResults] = useState<{ results: TransactionResult[]; dropped: Dropped[] } | null>(null);
 
   // Build and simulate whenever what's queued changes (debounced, as edits come in bursts).
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
       setPreparing({ status: "preparing", key });
-      prepareTransactions({ owner, review, fees, chain }).then(
+      prepareTransactions({ owner, review, fees, quoter, chain }).then(
         (prepared) => !cancelled && setPreparing({ status: "ready", key, prepared }),
         (error: unknown) => {
           console.error(error);
@@ -84,16 +95,16 @@ export function ReviewScreen({
     };
     // `review` is rebuilt every render; `key` says when it really changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, owner, fees, chain, attempt]);
+  }, [key, owner, fees, quoter, chain, attempt]);
 
   const current = preparing.key === key ? preparing : { status: "preparing" as const, key };
   const prepared = current.status === "ready" ? current.prepared : undefined;
   const droppedAccounts = new Set(prepared?.dropped.flatMap((d) => d.accounts) ?? []);
   const sendable = withoutHoldings(review, droppedAccounts);
-  const totals = reviewTotals(sendable, prepared?.plan ?? { transactions: [] }, view.solUsd);
+  const totals = reviewTotals(sendable, prepared?.plan ?? { transactions: [], leftOut: [] }, view.solUsd);
   const unsettled = review.unsettled.length;
   const canApprove = totals.canApprove && !approving;
-  const prompts = chain.promptsFor(prepared?.plan.transactions.filter((tx) => tx.ready).length ?? 0);
+  const prompts = chain.promptsFor(prepared?.plan.transactions.length ?? 0);
   const symbolOf = (account: string) => {
     const card = cards.find((c) => c.account === account);
     return card ? displaySymbol(card) : "Empty account";
@@ -103,7 +114,9 @@ export function ReviewScreen({
     if (!prepared) return;
     setApproving(true);
     try {
-      setResults(await approveTransactions({ owner, plan: prepared.plan, chain }));
+      // Sale prices go stale within seconds: quote and check the Sells again right before signing.
+      const fresh = await refreshSells({ prepared, owner, review, fees, quoter, chain });
+      setResults({ results: await approveTransactions({ owner, plan: fresh.plan, chain }), dropped: fresh.dropped });
     } catch (error) {
       console.error(error);
       setPreparing({ status: "error", key });
@@ -113,7 +126,18 @@ export function ReviewScreen({
   }
 
   if (results) {
-    return <ResultsScreen owner={owner} review={review} results={results} chain={chain} fees={fees} symbolOf={symbolOf} />;
+    return (
+      <ResultsScreen
+        owner={owner}
+        review={review}
+        results={results.results}
+        dropped={results.dropped}
+        chain={chain}
+        fees={fees}
+        quoter={quoter}
+        symbolOf={symbolOf}
+      />
+    );
   }
 
   return (
@@ -207,7 +231,7 @@ export function ReviewScreen({
 
       {prepared && prepared.dropped.length > 0 && (
         <div className="flex flex-col gap-2 rounded-3xl border border-amber-400/30 bg-amber-400/5 px-5 py-4 text-sm">
-          <p className="font-semibold text-amber-300">Left out, because they would fail</p>
+          <p className="font-semibold text-amber-300">Left out</p>
           <ul className="flex flex-col gap-2">
             {prepared.dropped.map(({ accounts, reason }) => (
               <li key={accounts.join()}>

@@ -106,9 +106,12 @@ export const CATEGORY_RULES = {
 } as const;
 
 /**
- * Compute units allowed per instruction in a Burn & reclaim or Close transaction: generous
- * upper bounds (Token burns and closes use a few hundred units since p-token; Token-2022 a
- * few thousand). They set the compute unit limit, and so the priority fee.
+ * Compute unit limits. Every transaction is simulated before signing and its limit is then set
+ * to what the simulation used plus a margin, which also lowers the priority fee. Until then:
+ * Burn & reclaim and Close get generous per-instruction upper bounds (Token burns and closes use
+ * a few hundred units since p-token; Token-2022 a few thousand), and a Sell gets the maximum,
+ * since Jupiter's route can cost anything (Jupiter's own recipe: simulate at the maximum, then
+ * use 1.2 times what it took).
  */
 export const COMPUTE_UNITS = {
   /** The two compute-budget instructions. */
@@ -117,4 +120,8 @@ export const COMPUTE_UNITS = {
   token: 5_000,
   /** Each Token-2022 instruction (burn, close, or moving withheld fees). */
   token2022: 12_000,
+  /** A Sell before simulation, and the most any transaction may ask for. */
+  max: 1_400_000,
+  /** The limit after simulation: what it used times this. */
+  simulationMargin: 1.2,
 } as const;

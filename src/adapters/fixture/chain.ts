@@ -10,7 +10,7 @@ export const quietPriorityFees: PriorityFees = { getRecentPrioritizationFees: as
 export function createDemoChain(): Chain {
   return {
     async simulate(_owner, transactions) {
-      return transactions.map(() => null);
+      return transactions.map(() => ({ error: null }));
     },
     async signAndSend(_owner, transactions) {
       await new Promise((resolve) => setTimeout(resolve, 900));

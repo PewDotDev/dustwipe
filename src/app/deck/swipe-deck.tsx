@@ -157,6 +157,7 @@ export function SwipeDeck({
         owner={owner}
         chain={chain}
         fees={fees}
+        quoter={quoter}
         settling={settling}
         settleFailed={settleFailed}
         onRetrySettle={() => void review()}

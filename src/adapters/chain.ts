@@ -10,17 +10,24 @@ export type SendOutcome =
   /** `error` is Solana's error, for `explainFailure`; `reason` is already in plain language. */
   | { status: "failed"; signature?: string; error?: unknown; reason?: string };
 
+export interface Simulation {
+  /** Null when it would succeed, else Solana's error (for `explainFailure`). */
+  error: unknown;
+  /** Compute units it used, for its compute unit limit; undefined when not reported. */
+  unitsConsumed?: number;
+}
+
 export interface Chain {
   /**
    * Simulates each transaction as the owner would send it, without signing (signatures not
-   * checked, latest blockhash swapped in). One entry per transaction: null when it would
-   * succeed, else Solana's error.
+   * checked, latest blockhash swapped in). One entry per transaction.
    */
-  simulate(owner: Address, transactions: PlannedTransaction[]): Promise<unknown[]>;
+  simulate(owner: Address, transactions: PlannedTransaction[]): Promise<Simulation[]>;
   /**
    * Asks the wallet to approve every transaction at once (one prompt per transaction when the
-   * wallet can't sign several), sends and confirms them. A transaction whose blockhash expired
-   * before it landed is rebuilt and approved again, once.
+   * wallet can't sign several), sends and confirms them; transactions marked `afterSale` are
+   * sent once the others have landed. A transaction whose blockhash expired before it landed
+   * is rebuilt and approved again, once.
    */
   signAndSend(owner: Address, transactions: PlannedTransaction[]): Promise<SendOutcome[]>;
   /** Wallet prompts that approving this many transactions takes. */

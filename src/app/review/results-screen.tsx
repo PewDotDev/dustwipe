@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Address, PriorityFees, Review } from "@/engine";
+import type { Address, PriorityFees, Review, SwapQuoter } from "@/engine";
 import type { Chain } from "@/adapters/chain";
 import { approveTransactions, prepareTransactions, type Dropped, type TransactionResult } from "./approve";
 import { WarningIcon } from "../deck/icons";
@@ -14,19 +14,24 @@ export function ResultsScreen({
   owner,
   review,
   results: initialResults,
+  dropped: initialDropped,
   chain,
   fees,
+  quoter,
   symbolOf,
 }: {
   owner: Address;
   review: Review;
   results: TransactionResult[];
+  /** Holdings left out when the plan was checked again right before signing. */
+  dropped: Dropped[];
   chain: Chain;
   fees: PriorityFees;
+  quoter: SwapQuoter;
   symbolOf: (account: Address) => string;
 }) {
   const [results, setResults] = useState(initialResults);
-  const [dropped, setDropped] = useState<Dropped[]>([]);
+  const [dropped, setDropped] = useState<Dropped[]>(initialDropped);
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState(false);
   const failed = results.filter((result) => result.status === "failed");
@@ -37,7 +42,8 @@ export function ResultsScreen({
     setRetryError(false);
     try {
       const only = failed.flatMap((result) => result.transaction.holdings);
-      const prepared = await prepareTransactions({ owner, review, fees, chain, only });
+      // Rebuilt from scratch: Sells get a fresh quote.
+      const prepared = await prepareTransactions({ owner, review, fees, quoter, chain, only });
       const retried = await approveTransactions({ owner, plan: prepared.plan, chain });
       setResults([...results.filter((result) => result.status === "done"), ...retried]);
       setDropped(prepared.dropped);
@@ -86,7 +92,7 @@ export function ResultsScreen({
       {dropped.length > 0 && (
         <div className="flex flex-col gap-2 rounded-3xl border border-amber-400/30 bg-amber-400/5 px-5 py-4 text-sm">
           <p className="flex items-center gap-2 font-semibold text-amber-300">
-            <WarningIcon className="h-4 w-4 shrink-0" /> Left out, because they would fail
+            <WarningIcon className="h-4 w-4 shrink-0" /> Left out
           </p>
           <ul className="flex flex-col gap-2">
             {dropped.map(({ accounts, reason }) => (
