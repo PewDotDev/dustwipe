@@ -16,6 +16,9 @@ import { useConfirmedCards } from "../use-confirmed-cards";
 import { HoldingCard, displaySymbol, formatSol, formatUsd, lamportsToUsd } from "../holding-card";
 import { Attribution } from "../attribution";
 import { KeepIcon, LockIcon, RemoveIcon, UndoIcon, WarningIcon } from "./icons";
+import { ChangeHowSheet, type HowChoice } from "./change-how-sheet";
+import { ConfirmRemoveDialog } from "./confirm-remove-dialog";
+import { JunkPileCard } from "./junk-pile-card";
 
 /** How long the "queued · Undo" toast stays. */
 const TOAST_MS = 4000;
@@ -42,11 +45,14 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
     : view.cards.length;
   const { cards } = useConfirmedCards(view, { owner, quoter, onScreen: onScreenIndex });
   const summary = summariseQueue(queue, cards);
-  const top = cards[onScreenIndex];
-  const next = cards[onScreenIndex + 1];
+  const pile = summary.junkPileOnScreen ? view.junkPile : undefined;
+  const top = pile ? undefined : cards[onScreenIndex];
+  const next = pile ? cards[onScreenIndex] : cards[onScreenIndex + 1];
 
   const [direction, setDirection] = useState(0);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [changingHow, setChangingHow] = useState<Card | null>(null);
+  const [confirming, setConfirming] = useState<Card | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -54,11 +60,31 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
     return () => clearTimeout(timer);
   }, [toast]);
 
-  function decide(intent: Intent) {
+  function decide(intent: Intent, { confirmed = false } = {}) {
+    if (pile) {
+      setDirection(intent === "remove" ? -1 : 1);
+      dispatch({ type: intent === "remove" ? "remove-junk-pile" : "split-junk-pile" });
+      const count = pile.accounts.length;
+      setToast({ id: Date.now(), text: intent === "remove" ? `${count} tokens queued to burn` : `Split into ${count} cards` });
+      return;
+    }
     if (!top || (intent === "remove" && top.keepOnly)) return;
+    // A stray swipe must not remove something worth keeping: ask first.
+    if (intent === "remove" && top.category?.name === "worth-keeping" && !confirmed) {
+      setConfirming(top);
+      return;
+    }
     setDirection(intent === "remove" ? -1 : 1);
     dispatch({ type: intent, account: top.account });
     setToast({ id: Date.now(), text: toastText(top, intent) });
+  }
+
+  function changeHow(card: Card, action: HowChoice) {
+    setChangingHow(null);
+    setDirection(-1);
+    dispatch({ type: "change-how", account: card.account, action });
+    const symbol = displaySymbol(card);
+    setToast({ id: Date.now(), text: `${symbol} queued to ${action === "sell" ? "sell" : "burn"}` });
   }
 
   function undo() {
@@ -69,7 +95,7 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.target !== event.currentTarget) return;
+    if (event.target !== event.currentTarget || changingHow || confirming) return;
     if (event.key === "ArrowLeft") decide("remove");
     else if (event.key === "ArrowRight") decide("keep");
     else if (event.key === "Backspace") undo();
@@ -88,9 +114,11 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
           role="group"
           aria-roledescription="card stack"
           aria-label={
-            top
-              ? `${displaySymbol(top)}, card ${onScreenIndex + 1} of ${cards.length}. Left arrow removes, right arrow keeps, Backspace undoes.`
-              : "All cards decided. Backspace undoes the last one."
+            pile
+              ? `Junk pile of ${pile.accounts.length} tokens. Left arrow burns them all, right arrow reviews them one by one, Backspace undoes.`
+              : top
+                ? `${displaySymbol(top)}, card ${onScreenIndex + 1} of ${cards.length}. Left arrow removes, right arrow keeps, Backspace undoes.`
+                : "All cards decided. Backspace undoes the last one."
           }
           onKeyDown={onKeyDown}
           className="relative min-h-[26rem] flex-1 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-4 focus-visible:ring-offset-background lg:h-[30rem] lg:flex-none"
@@ -101,8 +129,29 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
             </div>
           )}
           <AnimatePresence custom={direction} initial={false}>
-            {top ? (
-              <SwipeableCard key={top.account} card={top} direction={direction} onSwipe={decide} />
+            {pile ? (
+              <Swipeable
+                key="junk-pile"
+                direction={direction}
+                onSwipe={decide}
+                removeStamp={
+                  <Stamp tone="burn" align="end" label="BURN ALL" lines={[`+${formatSol(pile.burnTotalLamports)} SOL rent back`]} />
+                }
+                keepStamp={<Stamp tone="keep" label="ONE BY ONE" lines={["Review each token yourself"]} />}
+              >
+                <JunkPileCard pile={pile} cards={cards} solUsd={view.solUsd} onReview={() => decide("keep")} />
+              </Swipeable>
+            ) : top ? (
+              <Swipeable
+                key={top.account}
+                direction={direction}
+                onSwipe={decide}
+                canRemove={!top.keepOnly}
+                removeStamp={<RemoveStamp card={top} />}
+                keepStamp={<Stamp tone="keep" label="KEEP" lines={["Left untouched in your wallet"]} />}
+              >
+                <HoldingCard card={top} onChangeHow={top.keepOnly ? undefined : () => setChangingHow(top)} />
+              </Swipeable>
             ) : (
               <DoneCard key="done" summary={summary} solUsd={view.solUsd} />
             )}
@@ -113,8 +162,8 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
           <button
             type="button"
             onClick={() => decide("remove")}
-            disabled={!top || Boolean(top.keepOnly)}
-            aria-label={top ? `Remove ${displaySymbol(top)}` : "Remove"}
+            disabled={pile ? false : !top || Boolean(top.keepOnly)}
+            aria-label={pile ? "Burn every token in the Junk pile" : top ? `Remove ${displaySymbol(top)}` : "Remove"}
             className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-orange-400/60 text-orange-300 transition hover:bg-orange-400/10 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:text-zinc-600"
           >
             <RemoveIcon className="h-7 w-7" />
@@ -131,8 +180,8 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
           <button
             type="button"
             onClick={() => decide("keep")}
-            disabled={!top}
-            aria-label={top ? `Keep ${displaySymbol(top)}` : "Keep"}
+            disabled={!pile && !top}
+            aria-label={pile ? "Review the Junk pile one by one" : top ? `Keep ${displaySymbol(top)}` : "Keep"}
             className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-zinc-400/60 text-zinc-200 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:text-zinc-600"
           >
             <KeepIcon className="h-7 w-7" />
@@ -143,6 +192,29 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
       </div>
 
       <TotalsPanel view={view} cards={cards} summary={summary} />
+
+      <AnimatePresence>
+        {changingHow && (
+          <ChangeHowSheet
+            key="change-how"
+            card={cards.find((card) => card.account === changingHow.account) ?? changingHow}
+            solUsd={view.solUsd}
+            onChoose={(action) => changeHow(changingHow, action)}
+            onClose={() => setChangingHow(null)}
+          />
+        )}
+        {confirming && (
+          <ConfirmRemoveDialog
+            key="confirm-remove"
+            card={confirming}
+            onCancel={() => setConfirming(null)}
+            onConfirm={() => {
+              setConfirming(null);
+              decide("remove", { confirmed: true });
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-4" role="status">
         <AnimatePresence>
@@ -193,14 +265,21 @@ const cardVariants = {
   }),
 };
 
-function SwipeableCard({
-  card,
+/** A draggable card: left past the threshold = Remove, right = Keep, with stamps that fade in. */
+function Swipeable({
   direction,
   onSwipe,
+  canRemove = true,
+  removeStamp,
+  keepStamp,
+  children,
 }: {
-  card: Card;
   direction: number;
   onSwipe: (intent: Intent) => void;
+  canRemove?: boolean;
+  removeStamp: React.ReactNode;
+  keepStamp: React.ReactNode;
+  children: React.ReactNode;
 }) {
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-240, 240], [-14, 14]);
@@ -209,7 +288,7 @@ function SwipeableCard({
 
   function onDragEnd(_: unknown, { offset, velocity }: PanInfo) {
     if (offset.x < -SWIPE_OFFSET || velocity.x < -SWIPE_VELOCITY) {
-      if (!card.keepOnly) onSwipe("remove");
+      if (canRemove) onSwipe("remove");
     } else if (offset.x > SWIPE_OFFSET || velocity.x > SWIPE_VELOCITY) {
       onSwipe("keep");
     }
@@ -229,12 +308,12 @@ function SwipeableCard({
       dragElastic={0.9}
       onDragEnd={onDragEnd}
     >
-      <HoldingCard card={card} />
+      {children}
       <motion.div style={{ opacity: removeOpacity }} className="pointer-events-none absolute inset-x-4 top-24">
-        <RemoveStamp card={card} />
+        {removeStamp}
       </motion.div>
       <motion.div style={{ opacity: keepOpacity }} className="pointer-events-none absolute left-4 top-24">
-        <Stamp tone="keep" label="KEEP" lines={["Left untouched in your wallet"]} />
+        {keepStamp}
       </motion.div>
     </motion.div>
   );

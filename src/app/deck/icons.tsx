@@ -61,3 +61,30 @@ export function LockIcon({ className }: { className?: string }) {
     </Icon>
   );
 }
+
+export function ChevronIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="m9 18 6-6-6-6" />
+    </Icon>
+  );
+}
+
+export function PileIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="m12 3 9 4.5-9 4.5-9-4.5Z" />
+      <path d="m3 12 9 4.5 9-4.5" />
+      <path d="m3 16.5 9 4.5 9-4.5" />
+    </Icon>
+  );
+}
+
+export function SplitIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <rect x="3" y="4" width="7" height="16" rx="1.5" />
+      <rect x="14" y="4" width="7" height="16" rx="1.5" />
+    </Icon>
+  );
+}

@@ -1,4 +1,5 @@
-import type { Card, CategoryName } from "@/engine";
+import { removeOutcome, type Card, type CategoryName } from "@/engine";
+import { ChevronIcon } from "./deck/icons";
 
 /** Badge text and colour per Category (blue = sell, orange = burn, pink = scam, grey = keep). */
 export const CATEGORY_BADGES: Record<CategoryName, { label: string; className: string }> = {
@@ -11,8 +12,11 @@ export const CATEGORY_BADGES: Record<CategoryName, { label: string; className: s
 
 const CHECKING = "Checking sale price…";
 
-/** The face of one card: token, Category badge, balance, reason line and what each Action returns. */
-export function HoldingCard({ card }: { card: Card }) {
+/**
+ * The face of one card: token, Category badge, balance, reason line and what each Action returns.
+ * With `onChangeHow`, the action line is a button that opens the change-how sheet.
+ */
+export function HoldingCard({ card, onChangeHow }: { card: Card; onChangeHow?: () => void }) {
   const symbol = displaySymbol(card);
   const name = card.name === card.mint ? "Unknown token" : card.name;
   const badge = card.category && CATEGORY_BADGES[card.category.name];
@@ -62,6 +66,7 @@ export function HoldingCard({ card }: { card: Card }) {
         {card.sale?.quote && (
           <p className="text-xs text-muted tabular-nums">≈ {formatUsd(card.sale.realSaleValueUsd)} if sold</p>
         )}
+        {onChangeHow && !card.keepOnly && <ActionLine card={card} onClick={onChangeHow} />}
         {card.market.priceSource === "jupiter" && (
           <p className="text-xs text-muted">
             Price from{" "}
@@ -72,6 +77,34 @@ export function HoldingCard({ card }: { card: Card }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** What a Remove will do, as a button that opens the change-how sheet. */
+function ActionLine({ card, onClick }: { card: Card; onClick: () => void }) {
+  const { action, backLamports } = removeOutcome(card);
+  const text =
+    action === "sell"
+      ? `Sell · +${formatSol(backLamports)} SOL`
+      : action === "burn-and-reclaim"
+        ? `Burn & reclaim · +${formatSol(backLamports)} SOL`
+        : "Sell or burn, once the price is in";
+  return (
+    <button
+      type="button"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={onClick}
+      aria-haspopup="dialog"
+      className="mt-1 flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-background/40 px-4 py-2 text-left hover:bg-white/5"
+    >
+      <span className="flex flex-col">
+        <span className="text-xs text-muted">If removed</span>
+        <span className="font-semibold tabular-nums">{text}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-sky-300">
+        Change how <ChevronIcon className="h-4 w-4" />
+      </span>
+    </button>
   );
 }
 
