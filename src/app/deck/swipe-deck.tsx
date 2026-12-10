@@ -10,9 +10,11 @@ import {
   summariseQueue,
   type Card,
   type CleanupView,
+  type PriorityFees,
   type QueueSummary,
   type SwapQuoter,
 } from "@/engine";
+import type { Chain } from "@/adapters/chain";
 import { useConfirmedCards } from "../use-confirmed-cards";
 import { HoldingCard, displaySymbol, formatSol, formatUsd, lamportsToUsd } from "../holding-card";
 import { Attribution } from "../attribution";
@@ -45,7 +47,20 @@ interface Toast {
  * (while the stack has focus) and undo. Swipes only build the Queue; nothing touches the chain.
  * Pass a new `key` when the view changes, so the Queue starts afresh.
  */
-export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: string; quoter: SwapQuoter }) {
+export function SwipeDeck({
+  view,
+  owner,
+  quoter,
+  chain,
+  fees,
+}: {
+  view: CleanupView;
+  owner: string;
+  quoter: SwapQuoter;
+  /** Simulates, signs and sends the approved transactions. */
+  chain: Chain;
+  fees: PriorityFees;
+}) {
   const [queue, dispatch] = useReducer(applyQueueEvent, view, startQueue);
   const onScreenAccount = summariseQueue(queue, view.cards).onScreen;
   const onScreenIndex = onScreenAccount
@@ -140,6 +155,8 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
         cards={cards}
         queue={queue}
         owner={owner}
+        chain={chain}
+        fees={fees}
         settling={settling}
         settleFailed={settleFailed}
         onRetrySettle={() => void review()}

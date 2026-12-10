@@ -1,31 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import {
-  buildTransactions,
   reviewQueue,
   reviewTotals,
   type Card,
   type CleanupView,
+  type PriorityFees,
   type QueueState,
+  type Review,
   type ReviewItem,
 } from "@/engine";
+import type { Chain } from "@/adapters/chain";
+import { approveTransactions, prepareTransactions, withoutHoldings, type Prepared, type TransactionResult } from "./approve";
+import { ResultsScreen } from "./results-screen";
 import { CATEGORY_BADGES, displaySymbol, formatSol, formatUsd } from "../holding-card";
 import { Attribution } from "../attribution";
 import { ChangeHowSheet, type HowChoice } from "../deck/change-how-sheet";
 import { ChevronIcon, WarningIcon } from "../deck/icons";
 
+type Preparing =
+  | { status: "preparing"; key: string }
+  | { status: "ready"; key: string; prepared: Prepared }
+  | { status: "error"; key: string };
+
 /**
  * The review screen: every row of the plan, what the user gets back after network fees, and one
  * approve button. Any queued holding can be changed or taken out of the queue from here.
  * Removes swiped before their quote arrived show as "Checking sale price" until settled.
+ * Every transaction is simulated before the button is enabled; any that would fail are left out
+ * and explained. After approving, the results screen takes over.
  */
 export function ReviewScreen({
   view,
   cards,
   queue,
   owner,
+  chain,
+  fees,
   settling,
   settleFailed,
   onRetrySettle,
@@ -36,6 +49,8 @@ export function ReviewScreen({
   cards: Card[];
   queue: QueueState;
   owner: string;
+  chain: Chain;
+  fees: PriorityFees;
   settling: boolean;
   settleFailed: boolean;
   onRetrySettle: () => void;
@@ -43,12 +58,63 @@ export function ReviewScreen({
   onBack: () => void;
 }) {
   const [editing, setEditing] = useState<Card | null>(null);
-  const [approveNote, setApproveNote] = useState(false);
   const review = reviewQueue(queue, view, cards);
-  // The transaction plan is mocked for now: packing and fees as the estimates assume.
-  const plan = buildTransactions(owner, review);
-  const totals = reviewTotals(review, plan, view.solUsd);
+  const key = planKey(review);
+  const [preparing, setPreparing] = useState<Preparing>({ status: "preparing", key });
+  const [attempt, setAttempt] = useState(0);
+  const [approving, setApproving] = useState(false);
+  const [results, setResults] = useState<TransactionResult[] | null>(null);
+
+  // Build and simulate whenever what's queued changes (debounced, as edits come in bursts).
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setPreparing({ status: "preparing", key });
+      prepareTransactions({ owner, review, fees, chain }).then(
+        (prepared) => !cancelled && setPreparing({ status: "ready", key, prepared }),
+        (error: unknown) => {
+          console.error(error);
+          if (!cancelled) setPreparing({ status: "error", key });
+        },
+      );
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // `review` is rebuilt every render; `key` says when it really changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, owner, fees, chain, attempt]);
+
+  const current = preparing.key === key ? preparing : { status: "preparing" as const, key };
+  const prepared = current.status === "ready" ? current.prepared : undefined;
+  const droppedAccounts = new Set(prepared?.dropped.flatMap((d) => d.accounts) ?? []);
+  const sendable = withoutHoldings(review, droppedAccounts);
+  const totals = reviewTotals(sendable, prepared?.plan ?? { transactions: [] }, view.solUsd);
   const unsettled = review.unsettled.length;
+  const canApprove = totals.canApprove && !approving;
+  const prompts = chain.promptsFor(prepared?.plan.transactions.filter((tx) => tx.ready).length ?? 0);
+  const symbolOf = (account: string) => {
+    const card = cards.find((c) => c.account === account);
+    return card ? displaySymbol(card) : "Empty account";
+  };
+
+  async function approve() {
+    if (!prepared) return;
+    setApproving(true);
+    try {
+      setResults(await approveTransactions({ owner, plan: prepared.plan, chain }));
+    } catch (error) {
+      console.error(error);
+      setPreparing({ status: "error", key });
+    } finally {
+      setApproving(false);
+    }
+  }
+
+  if (results) {
+    return <ResultsScreen owner={owner} review={review} results={results} chain={chain} fees={fees} symbolOf={symbolOf} />;
+  }
 
   return (
     <section aria-labelledby="review-title" className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5">
@@ -127,7 +193,10 @@ export function ReviewScreen({
           value=""
           items={review.cantRemove.cards.map((card) => ({ account: card.account, card, backLamports: 0n }))}
         />
-        <Row label="Network fees" value={`−${formatSol(totals.networkFeesLamports)} SOL`} />
+        <Row
+          label="Network fees"
+          value={prepared ? `−${formatSol(totals.networkFeesLamports)} SOL` : current.status === "error" ? "—" : "Checking…"}
+        />
       </div>
 
       {review.burnAndReclaim.items.length > 0 && (
@@ -136,22 +205,51 @@ export function ReviewScreen({
         </p>
       )}
 
+      {prepared && prepared.dropped.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-3xl border border-amber-400/30 bg-amber-400/5 px-5 py-4 text-sm">
+          <p className="font-semibold text-amber-300">Left out, because they would fail</p>
+          <ul className="flex flex-col gap-2">
+            {prepared.dropped.map(({ accounts, reason }) => (
+              <li key={accounts.join()}>
+                <span className="font-semibold">{accounts.map(symbolOf).join(", ")}</span>
+                <span className="text-muted">: {reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="flex flex-col gap-2">
         <button
           type="button"
-          disabled={!totals.canApprove}
-          onClick={() => setApproveNote(true)}
+          disabled={!canApprove}
+          onClick={() => void approve()}
           className="min-h-14 rounded-full bg-sky-400 px-6 font-heading text-lg font-semibold text-background transition hover:bg-sky-300 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
         >
-          Approve in wallet · {totals.transactions} {totals.transactions === 1 ? "transaction" : "transactions"}
+          {approving
+            ? "Waiting for your wallet…"
+            : `Approve in wallet · ${totals.transactions} ${totals.transactions === 1 ? "transaction" : "transactions"}`}
         </button>
         <p className="text-center text-xs text-muted" aria-live="polite">
-          {approveNote
-            ? "Signing isn't connected yet. Nothing was sent."
-            : unsettled > 0
-              ? "Waiting for every sale price before you can approve."
-              : "Your wallet asks you once. Nothing happens until you approve."}
+          {unsettled > 0
+            ? "Waiting for every sale price before you can approve."
+            : current.status === "error"
+              ? "Couldn't check the transactions with the network."
+              : !prepared
+                ? "Checking every transaction with the network first…"
+                : prompts > 1
+                  ? `Your wallet will ask you ${prompts} times, once for each transaction.`
+                  : "Your wallet asks you once. Nothing happens until you approve."}
         </p>
+        {current.status === "error" && (
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            className="min-h-11 self-center rounded-full px-4 text-sm font-semibold text-sky-300 hover:bg-white/5"
+          >
+            Try again
+          </button>
+        )}
       </div>
       <Attribution />
 
@@ -179,6 +277,12 @@ export function ReviewScreen({
       </AnimatePresence>
     </section>
   );
+}
+
+/** What the plan depends on: which holdings go which way (balances and rent come with them). */
+function planKey(review: Review): string {
+  const accounts = (items: { account: string }[]) => items.map((item) => item.account).join(",");
+  return [accounts(review.sell.items), accounts(review.burnAndReclaim.items), accounts(review.close.accounts)].join("|");
 }
 
 function Row({ label, value, tone = "text-foreground" }: { label: string; value: string; tone?: string }) {

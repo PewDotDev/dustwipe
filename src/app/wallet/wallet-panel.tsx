@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useEffect, useMemo, useState } from "react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { buildCards, type CleanupView } from "@/engine";
 import { createRpcWalletReader } from "@/adapters/rpc/wallet-reader";
 import { createMarketApi } from "@/adapters/market-api";
 import { createSwapApi } from "@/adapters/swap-api";
+import { createRpcChain, createRpcPriorityFees } from "@/adapters/rpc/chain";
 import { shortAddress } from "../holding-card";
 import { RPC_URL } from "../rpc";
 import { DeckSkeleton, SwipeDeck } from "../deck/swipe-deck";
@@ -47,6 +48,13 @@ type Reading = { status: "loading" } | { status: "error"; message: string } | { 
 
 function WalletHoldings({ owner }: { owner: string }) {
   const [reading, setReading] = useState<Reading>({ status: "loading" });
+  const { connection } = useConnection();
+  const { signAllTransactions, sendTransaction } = useWallet();
+  const chain = useMemo(
+    () => createRpcChain(connection, { signAllTransactions, sendTransaction }),
+    [connection, signAllTransactions, sendTransaction],
+  );
+  const fees = useMemo(() => createRpcPriorityFees(connection), [connection]);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,8 +73,8 @@ function WalletHoldings({ owner }: { owner: string }) {
   if (reading.status === "error") {
     return <p className="text-muted">Couldn&apos;t read your wallet. Please try again. ({reading.message})</p>;
   }
-  if (reading.view.cards.length === 0) {
+  if (reading.view.cards.length === 0 && reading.view.emptyAccounts.length === 0) {
     return <p className="text-muted">Nothing to clean up here.</p>;
   }
-  return <SwipeDeck view={reading.view} owner={owner} quoter={quoter} />;
+  return <SwipeDeck view={reading.view} owner={owner} quoter={quoter} chain={chain} fees={fees} />;
 }
