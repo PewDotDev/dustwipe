@@ -313,3 +313,66 @@ describe("the Junk pile", () => {
     expect(view.junkPile).toBeUndefined();
   });
 });
+
+describe("swiping the Junk pile", () => {
+  async function junkWallet() {
+    return wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Scam: { token: scamToken("Scam") },
+      DeadOne: { token: deadToken("DeadOne") },
+      DeadTwo: { token: deadToken("DeadTwo") },
+    });
+  }
+  const removePile: QueueEvent = { type: "remove-junk-pile" };
+  const splitPile: QueueEvent = { type: "split-junk-pile" };
+
+  it("the pile is on screen first, in front of the first individual card", async () => {
+    const { view, confirmed } = await junkWallet();
+
+    expect(summariseQueue(startQueue(view), confirmed)).toMatchObject({
+      junkPileOnScreen: true,
+      onScreen: accountOf("Alpha"),
+      decided: 0,
+      total: 4,
+    });
+  });
+
+  it("left queues Burn & reclaim for every holding in it, in one swipe that one undo takes back", async () => {
+    const { view, confirmed } = await junkWallet();
+
+    const removed = summariseQueue(play(view, [removePile]), confirmed);
+    const undone = summariseQueue(play(view, [removePile, undo]), confirmed);
+
+    expect(removed).toMatchObject({ junkPileOnScreen: false, onScreen: accountOf("Alpha"), decided: 3 });
+    expect(removed.backSoFarLamports).toBe(3n * BURN_TOTAL);
+    expect(removed.queue.map(({ account, action }) => ({ account, action }))).toEqual([
+      { account: accountOf("Scam"), action: "burn-and-reclaim" },
+      { account: accountOf("DeadOne"), action: "burn-and-reclaim" },
+      { account: accountOf("DeadTwo"), action: "burn-and-reclaim" },
+    ]);
+    expect(undone).toMatchObject({ junkPileOnScreen: true, decided: 0, backSoFarLamports: 0n });
+  });
+
+  it("right splits it into individual cards at the front of the stack; undo puts the pile back", async () => {
+    const { view, confirmed } = await junkWallet();
+
+    const split = play(view, [splitPile]);
+    const afterOneSwipe = applyQueueEvent(split, keep("Scam"));
+
+    expect(summariseQueue(split, confirmed)).toMatchObject({
+      junkPileOnScreen: false,
+      onScreen: accountOf("Scam"),
+      decided: 0,
+    });
+    expect(summariseQueue(afterOneSwipe, confirmed)).toMatchObject({ onScreen: accountOf("DeadOne"), decided: 1 });
+    expect(summariseQueue(play(view, [splitPile, undo]), confirmed)).toMatchObject({ junkPileOnScreen: true });
+  });
+
+  it("while the pile is waiting, its holdings can't be swiped one by one", async () => {
+    const { view, confirmed } = await junkWallet();
+
+    const state = play(view, [remove("Scam"), keep("DeadOne")]);
+
+    expect(summariseQueue(state, confirmed)).toMatchObject({ junkPileOnScreen: true, decided: 0, queue: [] });
+  });
+});

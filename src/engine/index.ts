@@ -524,12 +524,24 @@ export type QueueEvent =
   | { type: "remove"; account: Address }
   | { type: "keep"; account: Address }
   | { type: "undo" }
-  | { type: "change-how"; account: Address; action: "sell" | "burn-and-reclaim" | "keep" };
+  | { type: "change-how"; account: Address; action: "sell" | "burn-and-reclaim" | "keep" }
+  /** Swiping the Junk pile left: Burn & reclaim for every holding in it. */
+  | { type: "remove-junk-pile" }
+  /** Swiping the Junk pile right, or "Review one by one": its holdings become individual cards. */
+  | { type: "split-junk-pile" };
 
-/** One swipe, in the order the user made them. */
-export interface Swipe {
+/** One swipe (or change-how edit), in the order the user made them. */
+export type Swipe = CardSwipe | JunkPileSwipe;
+
+export interface CardSwipe {
   account: Address;
   intent: "remove" | "keep";
+  /** Set by a change-how edit: how the Remove is carried out, overriding the card's default. */
+  how?: "sell" | "burn-and-reclaim";
+}
+
+export interface JunkPileSwipe {
+  junkPile: "remove" | "split";
 }
 
 export interface QueueState {
@@ -537,6 +549,10 @@ export interface QueueState {
   readonly deck: readonly Address[];
   /** Cards whose only Action is Keep (Frozen holdings, blocking token rules). */
   readonly keepOnly: readonly Address[];
+  /** Cards that can never be sold: Scam holdings, and holdings whose token rules block transfers. */
+  readonly sellBlocked: readonly Address[];
+  /** The Junk pile's token accounts; empty when there is no pile. */
+  readonly junkPile: readonly Address[];
   /** Every swipe so far, oldest first; undo takes back the newest. */
   readonly swipes: readonly Swipe[];
 }
@@ -545,24 +561,57 @@ export function startQueue(view: CleanupView): QueueState {
   return {
     deck: view.cards.map((card) => card.account),
     keepOnly: view.cards.filter((card) => card.keepOnly).map((card) => card.account),
+    sellBlocked: view.cards
+      .filter((card) => card.category?.name === "scam" || card.extensions.transferHook || card.extensions.nonTransferable)
+      .map((card) => card.account),
+    junkPile: view.junkPile?.accounts ?? [],
     swipes: [],
   };
 }
 
 export function applyQueueEvent(state: QueueState, event: QueueEvent): QueueState {
+  const pile = junkPileState(state);
+  const add = (swipe: Swipe) => ({ ...state, swipes: [...state.swipes, swipe] });
   switch (event.type) {
     case "remove":
     case "keep": {
-      const decidable =
-        state.deck.includes(event.account) && !state.swipes.some((swipe) => swipe.account === event.account);
+      const decidable = isOnDeck(state, event.account) && !decisions(state).has(event.account);
       if (!decidable || (event.type === "remove" && state.keepOnly.includes(event.account))) return state;
-      return { ...state, swipes: [...state.swipes, { account: event.account, intent: event.type }] };
+      return add({ account: event.account, intent: event.type });
     }
     case "undo":
       return { ...state, swipes: state.swipes.slice(0, -1) };
+    case "remove-junk-pile":
+      return pile === "pending" ? add({ junkPile: "remove" }) : state;
+    case "split-junk-pile":
+      return pile === "pending" ? add({ junkPile: "split" }) : state;
     case "change-how":
       throw new Error("Change-how is not built yet");
   }
+}
+
+/** Whether a card can be swiped on its own: it is in the deck and not hidden in a pending Junk pile. */
+function isOnDeck(state: QueueState, account: Address): boolean {
+  if (!state.deck.includes(account)) return false;
+  return junkPileState(state) !== "pending" || !state.junkPile.includes(account);
+}
+
+function junkPileState(state: QueueState): "none" | "pending" | JunkPileSwipe["junkPile"] {
+  if (state.junkPile.length === 0) return "none";
+  const swipe = state.swipes.find((s): s is JunkPileSwipe => "junkPile" in s);
+  return swipe?.junkPile ?? "pending";
+}
+
+/** Each decided card's current decision, in the order the cards were first decided. */
+function decisions(state: QueueState): Map<Address, CardSwipe> {
+  const decided = new Map<Address, CardSwipe>();
+  for (const swipe of state.swipes) {
+    if (!("junkPile" in swipe)) decided.set(swipe.account, swipe);
+    else if (swipe.junkPile === "remove") {
+      for (const account of state.junkPile) decided.set(account, { account, intent: "remove", how: "burn-and-reclaim" });
+    }
+  }
+  return decided;
 }
 
 /**
@@ -579,9 +628,11 @@ export interface RemoveOutcome {
  * How a Remove on this card is carried out: Scam, Dead and Dust holdings are burned and their
  * account closed; others go whichever way the quote says returns more.
  */
-export function removeOutcome(card: Card): RemoveOutcome {
+export function removeOutcome(card: Card, how?: "sell" | "burn-and-reclaim"): RemoveOutcome {
   const burnBack = card.rentLamports - burnFeeLamports();
-  if (card.category?.name === "scam") return { action: "burn-and-reclaim", backLamports: burnBack };
+  if (card.category?.name === "scam" || how === "burn-and-reclaim") {
+    return { action: "burn-and-reclaim", backLamports: burnBack };
+  }
   if (card.category?.provisional) return { action: "undecided", backLamports: burnBack };
   if (card.sale?.recommended === "sell") return { action: "sell", backLamports: card.sale.sellTotalLamports };
   return { action: "burn-and-reclaim", backLamports: burnBack };
@@ -597,14 +648,16 @@ export interface QueuedItem {
 }
 
 export interface QueueSummary {
-  /** "X of N": cards decided so far, out of all cards in the deck. */
+  /** "X of N": cards decided so far, out of all cards in the deck (a removed Junk pile counts each holding). */
   decided: number;
   total: number;
   /** "Back so far", in lamports, rent included. */
   backSoFarLamports: bigint;
-  /** The token account of the card in front of the user; undefined once every card is decided. */
+  /** True while the Junk pile is waiting to be swiped; it is then in front of `onScreen`. */
+  junkPileOnScreen: boolean;
+  /** The token account of the next individual card; undefined once every card is decided. */
   onScreen?: Address;
-  /** Every decision so far, in swipe order. */
+  /** Every decision so far, in the order the cards were decided. */
   queue: QueuedItem[];
 }
 
@@ -614,23 +667,24 @@ export interface QueueSummary {
  */
 export function summariseQueue(state: QueueState, cards: readonly Card[]): QueueSummary {
   const byAccount = new Map(cards.map((card) => [card.account, card]));
+  const decided = decisions(state);
   const queue: QueuedItem[] = [];
-  for (const { account, intent } of state.swipes) {
+  for (const { account, intent, how } of decided.values()) {
     const card = byAccount.get(account);
     if (!card) continue;
     if (intent === "keep") {
       queue.push({ account, card, action: "keep", backLamports: 0n });
     } else {
-      const { action, backLamports } = removeOutcome(card);
+      const { action, backLamports } = removeOutcome(card, how);
       queue.push({ account, card, action, backLamports });
     }
   }
-  const swiped = new Set(state.swipes.map((swipe) => swipe.account));
   return {
-    decided: state.swipes.length,
+    decided: decided.size,
     total: state.deck.length,
     backSoFarLamports: queue.reduce((sum, item) => sum + item.backLamports, 0n),
-    onScreen: state.deck.find((account) => !swiped.has(account)),
+    junkPileOnScreen: junkPileState(state) === "pending",
+    onScreen: state.deck.find((account) => isOnDeck(state, account) && !decided.has(account)),
     queue,
   };
 }
