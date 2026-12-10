@@ -561,9 +561,7 @@ export function startQueue(view: CleanupView): QueueState {
   return {
     deck: view.cards.map((card) => card.account),
     keepOnly: view.cards.filter((card) => card.keepOnly).map((card) => card.account),
-    sellBlocked: view.cards
-      .filter((card) => card.category?.name === "scam" || card.extensions.transferHook || card.extensions.nonTransferable)
-      .map((card) => card.account),
+    sellBlocked: view.cards.filter(canNeverSell).map((card) => card.account),
     junkPile: view.junkPile?.accounts ?? [],
     swipes: [],
   };
@@ -596,6 +594,11 @@ export function applyQueueEvent(state: QueueState, event: QueueEvent): QueueStat
       return add({ account, intent: "remove", how: action });
     }
   }
+}
+
+/** Scam holdings are never sold; nor are holdings whose token rules block transfers. */
+function canNeverSell(card: Card): boolean {
+  return card.category?.name === "scam" || Boolean(card.extensions.transferHook || card.extensions.nonTransferable);
 }
 
 /** Whether a card can be swiped on its own: it is in the deck and not hidden in a pending Junk pile. */
@@ -647,6 +650,37 @@ export function removeOutcome(card: Card, how?: "sell" | "burn-and-reclaim"): Re
     return { action: "sell", backLamports: card.sale.sellTotalLamports };
   }
   return { action: "burn-and-reclaim", backLamports: burnBack };
+}
+
+/** One choice in a card's change-how sheet. */
+export type RemoveOption =
+  | { action: "sell" | "burn-and-reclaim"; backLamports: bigint; recommended: boolean }
+  /** Sell, while the quote that gives its total is still on its way. */
+  | { action: "sell"; pending: true; recommended: false };
+
+/**
+ * The honest comparison behind the change-how sheet: Sell and Burn & reclaim with what each
+ * brings back, rent included, the better one recommended. Sell is left out for Scam holdings,
+ * holdings whose rules block transfers, and holdings nobody would buy; Keep-only cards get none.
+ */
+export function removeOptions(card: Card): RemoveOption[] {
+  if (card.keepOnly) return [];
+  const burnBack = card.rentLamports - burnFeeLamports();
+  const sellBlocked = canNeverSell(card);
+  if (!sellBlocked && card.category?.provisional) {
+    return [
+      { action: "sell", pending: true, recommended: false },
+      { action: "burn-and-reclaim", backLamports: burnBack, recommended: false },
+    ];
+  }
+  if (sellBlocked || !card.sale?.quote) {
+    return [{ action: "burn-and-reclaim", backLamports: burnBack, recommended: true }];
+  }
+  const sellBest = card.sale.recommended === "sell";
+  return [
+    { action: "sell", backLamports: card.sale.sellTotalLamports, recommended: sellBest },
+    { action: "burn-and-reclaim", backLamports: card.sale.burnTotalLamports, recommended: !sellBest },
+  ];
 }
 
 export interface QueuedItem {

@@ -490,3 +490,48 @@ describe("changing how a holding is removed", () => {
     expect(summariseQueue(state, confirmed).queue).toEqual([]);
   });
 });
+
+describe("the change-how choices on a card", () => {
+  it("offers Sell and Burn & reclaim with their full totals, rent included, the better one recommended", async () => {
+    const { confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Dust: { token: healthyToken("Dust", { priceUsd: 0.000001 }), quote: quote("Dust", 50_000n) },
+    });
+    const card = (mint: string) => confirmed.find((c) => c.mint === mint)!;
+
+    expect(removeOptions(card("Alpha"))).toEqual([
+      { action: "sell", backLamports: sellTotal(30_000_000n), recommended: true },
+      { action: "burn-and-reclaim", backLamports: BURN_TOTAL, recommended: false },
+    ]);
+    expect(removeOptions(card("Dust"))).toEqual([
+      { action: "sell", backLamports: sellTotal(50_000n), recommended: false },
+      { action: "burn-and-reclaim", backLamports: BURN_TOTAL, recommended: true },
+    ]);
+  });
+
+  it("never offers Sell for a Scam holding, or when nobody would buy it", async () => {
+    const { confirmed } = await wallet({
+      Scam: { token: scamToken("Scam"), quote: quote("Scam", 900_000_000n) },
+      NoRoute: { token: healthyToken("NoRoute") },
+    });
+
+    for (const card of confirmed) {
+      expect(removeOptions(card)).toEqual([{ action: "burn-and-reclaim", backLamports: BURN_TOTAL, recommended: true }]);
+    }
+  });
+
+  it("before the quote arrives, Sell has no total yet and nothing is recommended", async () => {
+    const { view } = await wallet({ Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) } });
+
+    expect(removeOptions(view.cards[0])).toEqual([
+      { action: "sell", pending: true, recommended: false },
+      { action: "burn-and-reclaim", backLamports: BURN_TOTAL, recommended: false },
+    ]);
+  });
+
+  it("a Keep-only holding offers no way to remove it", async () => {
+    const { confirmed } = await wallet({ Frozen: { token: healthyToken("Frozen"), account: { frozen: true } } });
+
+    expect(removeOptions(confirmed[0])).toEqual([]);
+  });
+});
