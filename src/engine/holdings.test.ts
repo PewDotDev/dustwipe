@@ -161,4 +161,50 @@ describe("reading holdings: what gets a card", () => {
       { account: "JunkAccount", keepOnly: undefined },
     ]);
   });
+
+  it("does not offer to close an empty Token-2022 account whose rules block closing", async () => {
+    const view = await readWallet(
+      holding({
+        address: "EmptyConfidential",
+        amount: "0",
+        program: "token-2022",
+        extensions: { closeBlockers: ["confidentialTransferAccount"] },
+      }),
+    );
+
+    expect(view.emptyAccounts).toEqual([]);
+    expect(view.cards.map(({ account, keepOnly }) => ({ account, reason: keepOnly?.reason }))).toEqual([
+      { account: "EmptyConfidential", reason: "token-rules" },
+    ]);
+  });
+
+  it("keeps the Token-2022 rules that only limit how a holding is removed on its card", async () => {
+    const view = await readWallet(
+      holding({
+        address: "FeeToken",
+        program: "token-2022",
+        extensions: { transferFee: { withheldAmount: "1500" } },
+      }),
+      holding({ address: "HookToken", program: "token-2022", extensions: { transferHook: true } }),
+      holding({ address: "SoulboundToken", program: "token-2022", extensions: { nonTransferable: true } }),
+    );
+
+    expect(
+      view.cards.map(({ account, program, keepOnly, extensions }) => ({ account, program, keepOnly, extensions })),
+    ).toEqual([
+      {
+        account: "FeeToken",
+        program: "token-2022",
+        keepOnly: undefined,
+        extensions: { transferFee: { withheldAmount: 1500n } },
+      },
+      { account: "HookToken", program: "token-2022", keepOnly: undefined, extensions: { transferHook: true } },
+      {
+        account: "SoulboundToken",
+        program: "token-2022",
+        keepOnly: undefined,
+        extensions: { nonTransferable: true },
+      },
+    ]);
+  });
 });

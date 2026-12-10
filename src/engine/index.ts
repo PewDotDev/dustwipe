@@ -13,6 +13,7 @@ import type {
   MarketData,
   SwapQuoter,
   TokenAccount,
+  TokenExtensions,
   TokenProgram,
   WalletReader,
 } from "./ports";
@@ -33,6 +34,9 @@ export interface Card {
   imageUrl?: string;
   /** Balance in whole tokens, as an exact decimal string. */
   balance: string;
+  program: TokenProgram;
+  /** Token-2022 rules that change how this holding can be removed. */
+  extensions: TokenExtensions;
   /** The account's actual lamport balance (its Rent). */
   rentLamports: bigint;
   /** Set when the only possible Action is Keep, with the line shown on the card. */
@@ -81,7 +85,7 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
   const emptyAccounts: EmptyAccount[] = [];
   const cardHoldings: TokenAccount[] = [];
   for (const account of await wallet.getTokenAccounts(owner)) {
-    if (account.amount === 0n && !account.frozen) {
+    if (account.amount === 0n && !keepOnly(account)) {
       emptyAccounts.push({
         account: account.address,
         mint: account.mint,
@@ -112,6 +116,8 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
         symbol: info?.symbol ?? account.mint,
         imageUrl: info?.imageUrl,
         balance: formatUnits(account.amount, account.decimals),
+        program: account.program,
+        extensions: account.extensions,
         rentLamports: account.rentLamports,
         keepOnly: keepOnly(account),
       };
