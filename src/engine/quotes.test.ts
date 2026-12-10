@@ -124,4 +124,26 @@ describe("final categories from a Jupiter quote", () => {
     });
     expect(card.reason).toBe("Selling it would cost more in fees than it brings in. Burning it gets you more back.");
   });
+
+  it("a holding that would really sell for more than $50 is Worth keeping", async () => {
+    // 0.5 SOL at $150 = $75
+    const card = await confirmed("RichMint", { token: healthyToken("RichMint"), quote: quote("RichMint", "500000000") });
+
+    expect({ category: card.category, reason: card.reason, value: card.sale?.realSaleValueUsd }).toEqual({
+      category: { name: "worth-keeping", provisional: false },
+      reason: "It would sell for about $75 right now. Worth keeping unless you want the SOL.",
+      value: 75,
+    });
+  });
+
+  it("Worth keeping goes by what a sale would really return, not price × balance", async () => {
+    // 10 tokens at $12.50 look like $125, but selling them all only returns 0.02 SOL ($3)
+    const card = await confirmed("ShallowMint", {
+      token: healthyToken("ShallowMint", { priceUsd: 12.5 }),
+      quote: quote("ShallowMint", "20000000"),
+    });
+
+    expect(card.category).toEqual({ name: "sellable", provisional: false });
+    expect(card.sale?.realSaleValueUsd).toBe(3);
+  });
 });

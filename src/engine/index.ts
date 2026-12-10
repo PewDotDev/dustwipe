@@ -240,6 +240,12 @@ function compareSale(quote: SellQuote | null, rentLamports: bigint, solUsd: numb
 /** Worth keeping above the keep threshold, then Sellable when selling nets more than burning, else Dust. */
 function finalVerdict(sale: SaleComparison): Verdict {
   const usd = formatUsd(sale.realSaleValueUsd);
+  if (sale.realSaleValueUsd > CATEGORY_RULES.keepAboveUsd) {
+    return {
+      category: { name: "worth-keeping", provisional: false },
+      reason: `It would sell for about ${usd} right now. Worth keeping unless you want the SOL.`,
+    };
+  }
   if (sale.recommended === "sell") {
     return {
       category: { name: "sellable", provisional: false },
