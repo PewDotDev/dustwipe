@@ -97,7 +97,7 @@ export interface BuildCardsInput {
   now?: Date;
 }
 
-export async function buildCards({ owner, wallet, market }: BuildCardsInput): Promise<CleanupView> {
+export async function buildCards({ owner, wallet, market, now = new Date() }: BuildCardsInput): Promise<CleanupView> {
   const protectedTokens: KeptHolding[] = [];
   const emptyAccounts: EmptyAccount[] = [];
   const cardHoldings: TokenAccount[] = [];
@@ -129,9 +129,15 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
   const cards = await Promise.all(
     cardHoldings.map(async (account): Promise<Card> => {
       const info = await market.getTokenInfo(account.mint);
-      const facts: MarketFacts = { info, price: prices[account.mint] ?? null, topPool: topPools[account.mint] ?? null };
+      const price = prices[account.mint] ?? null;
+      const topPool = topPools[account.mint] ?? null;
+      const lastTradeAt =
+        price?.lastTradeAt ??
+        topPool?.lastTradeAt ??
+        (topPool ? (await market.getRecentTrades(account.mint))[0]?.at : undefined);
+      const facts: MarketFacts = { info, price, topPool, lastTradeAt };
       const holdingKeepOnly = keepOnly(account);
-      const verdict = holdingKeepOnly ? { reason: holdingKeepOnly.message } : judge(facts);
+      const verdict = holdingKeepOnly ? { reason: holdingKeepOnly.message } : judge(facts, now);
       return {
         mint: account.mint,
         account: account.address,
@@ -160,10 +166,12 @@ interface MarketFacts {
   info: TokenInfo | null;
   price: TokenPrice | null;
   topPool: Pool | null;
+  /** ISO 8601 time of the last trade; undefined when none happened in the last 30 days or it is unknown. */
+  lastTradeAt?: string;
 }
 
 /** Decides a holding's Category, in the order Scam, Dead, then a Provisional one from market data. */
-function judge({ info, topPool }: MarketFacts): Verdict {
+function judge({ info, price, topPool, lastTradeAt }: MarketFacts, now: Date): Verdict {
   if (info?.isHoneypot === true || info?.isHoneypot === "yes") {
     return scam("This token is built so nobody can ever sell it. It's a trap.");
   }
@@ -185,7 +193,32 @@ function judge({ info, topPool }: MarketFacts): Verdict {
       );
     }
   }
+
+  if (!info && !price && !topPool) return dead(NO_EXCHANGE, { provisional: true });
+  if (!topPool) return dead(NO_EXCHANGE);
+  if (topPool.liquidityUsd < CATEGORY_RULES.deadLiquidityBelowUsd) {
+    return dead(
+      `Only ${formatUsd(topPool.liquidityUsd)} is on offer for this token anywhere. That's too little for anyone to buy yours.`,
+    );
+  }
+  if (!lastTradeAt) return dead(`Nobody has traded this token in over ${CATEGORY_RULES.deadNoTradeDays} days.`);
+  const idleDays = Math.floor((now.getTime() - Date.parse(lastTradeAt)) / DAY_MS);
+  if (idleDays > CATEGORY_RULES.deadNoTradeDays) return dead(`Nobody has traded this token in ${idleDays} days.`);
+
   return { category: { name: "dust", provisional: true }, reason: "Checking sale price…" };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NO_EXCHANGE = "No exchange lists this token. Nobody can buy it from you.";
+
+function dead(reason: string, { provisional = false } = {}): Verdict {
+  return { category: { name: "dead", provisional }, reason };
+}
+
+function formatUsd(usd: number): string {
+  const cents = Math.round(usd * 100);
+  const fractionDigits = cents % 100 === 0 ? 0 : 2;
+  return `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: fractionDigits, maximumFractionDigits: 2 })}`;
 }
 
 /** The Protected token whose name or symbol this token copies, if any. (Protected mints never reach here.) */

@@ -147,3 +147,67 @@ describe("Scam rules", () => {
     expect(cards.map((card) => card.category?.name)).not.toContain("scam");
   });
 });
+
+describe("Dead rules", () => {
+  it("a token no exchange lists is Dead", async () => {
+    expect(await verdict("NoPoolMint", healthyToken("NoPoolMint", { pools: [], priceUsd: null }))).toEqual({
+      category: { name: "dead", provisional: false },
+      reason: "No exchange lists this token. Nobody can buy it from you.",
+    });
+  });
+
+  it("a fake $80 price backed by only $200 is Dead", async () => {
+    const token = healthyToken("ThinMint", {
+      priceUsd: 8,
+      pools: [{ address: "ThinPool", name: "THIN / SOL", liquidityUsd: 200 }],
+    });
+
+    expect(await verdict("ThinMint", token)).toEqual({
+      category: { name: "dead", provisional: false },
+      reason: "Only $200 is on offer for this token anywhere. That's too little for anyone to buy yours.",
+    });
+  });
+
+  it("judges by the token's most liquid pool, not the first one listed", async () => {
+    const token = healthyToken("TwoPoolMint", {
+      pools: [
+        { address: "SmallPool", name: "TWO / USDC", liquidityUsd: 120 },
+        { address: "BigPool", name: "TWO / SOL", liquidityUsd: 499.99 },
+      ],
+    });
+
+    expect((await verdict("TwoPoolMint", token)).reason).toBe(
+      "Only $499.99 is on offer for this token anywhere. That's too little for anyone to buy yours.",
+    );
+  });
+
+  it("a token nobody has traded for over 30 days is Dead", async () => {
+    expect(await verdict("IdleMint", healthyToken("IdleMint", { lastTradeAt: daysAgo(45) }))).toEqual({
+      category: { name: "dead", provisional: false },
+      reason: "Nobody has traded this token in 45 days.",
+    });
+  });
+
+  it("falls back to recent trades when no last trade time is known", async () => {
+    const cards = await cardsFor({
+      NoTradesMint: healthyToken("NoTradesMint", { lastTradeAt: undefined, trades: [] }),
+      RecentTradeMint: healthyToken("RecentTradeMint", {
+        lastTradeAt: undefined,
+        trades: [{ at: daysAgo(3), volumeUsd: 40 }],
+      }),
+    });
+
+    expect(cards[0]).toMatchObject({
+      category: { name: "dead" },
+      reason: "Nobody has traded this token in over 30 days.",
+    });
+    expect(cards[1].category?.name).not.toBe("dead");
+  });
+
+  it("a token with no market data at all is provisionally Dead until a sale is tried", async () => {
+    expect(await verdict("UnknownMint", undefined)).toEqual({
+      category: { name: "dead", provisional: true },
+      reason: "No exchange lists this token. Nobody can buy it from you.",
+    });
+  });
+});
