@@ -14,11 +14,12 @@ import type {
   SwapQuoter,
   TokenAccount,
   TokenExtensions,
+  TokenInfo,
   TokenProgram,
   WalletReader,
 } from "./ports";
 
-import { PROTECTED_MINTS } from "./config";
+import { IMITATION_TARGETS, PROTECTED_MINTS } from "./config";
 
 export type * from "./ports";
 
@@ -41,6 +42,18 @@ export interface Card {
   rentLamports: bigint;
   /** Set when the only possible Action is Keep, with the line shown on the card. */
   keepOnly?: KeepOnly;
+  /** Dustwipe's verdict; absent on Keep-only cards. */
+  category?: CardCategory;
+  /** One plain-language sentence explaining the verdict (or why the holding is Keep only). */
+  reason: string;
+}
+
+export type CategoryName = "scam" | "dead" | "worth-keeping" | "sellable" | "dust";
+
+export interface CardCategory {
+  name: CategoryName;
+  /** True until a swap quote has confirmed it. */
+  provisional: boolean;
 }
 
 export interface KeepOnly {
@@ -78,6 +91,8 @@ export interface BuildCardsInput {
   wallet: WalletReader;
   market: MarketData;
   quoter?: SwapQuoter;
+  /** The current time, for "no trades in N days". Defaults to now. */
+  now?: Date;
 }
 
 export async function buildCards({ owner, wallet, market }: BuildCardsInput): Promise<CleanupView> {
@@ -109,6 +124,8 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
   const cards = await Promise.all(
     cardHoldings.map(async (account): Promise<Card> => {
       const info = await market.getTokenInfo(account.mint);
+      const holdingKeepOnly = keepOnly(account);
+      const verdict = holdingKeepOnly ? { reason: holdingKeepOnly.message } : judge(info);
       return {
         mint: account.mint,
         account: account.address,
@@ -119,11 +136,53 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
         program: account.program,
         extensions: account.extensions,
         rentLamports: account.rentLamports,
-        keepOnly: keepOnly(account),
+        keepOnly: holdingKeepOnly,
+        ...verdict,
       };
     }),
   );
   return { cards, protectedTokens, emptyAccounts };
+}
+
+interface Verdict {
+  category: CardCategory;
+  reason: string;
+}
+
+/** Decides a holding's Category, in the order Scam, Dead, then a Provisional one from market data. */
+function judge(info: TokenInfo | null): Verdict {
+  if (info?.isHoneypot === true || info?.isHoneypot === "yes") {
+    return scam("This token is built so nobody can ever sell it. It's a trap.");
+  }
+  const imitated = info && imitatedToken(info);
+  if (imitated) return scam(`This pretends to be ${imitated}, but it isn't the real one.`);
+  return { category: { name: "dust", provisional: true }, reason: "Checking sale price…" };
+}
+
+/** The Protected token whose name or symbol this token copies, if any. (Protected mints never reach here.) */
+function imitatedToken({ name, symbol }: TokenInfo): string | undefined {
+  const symbolKey = normalise(symbol);
+  const nameKey = normalise(name);
+  const nameWords = name.split(/[^\p{L}\p{N}]+/u).map(normalise).filter(Boolean);
+  const nameRuns = new Set<string>();
+  for (let start = 0; start < nameWords.length; start++) {
+    for (let end = start + 1; end <= nameWords.length; end++) nameRuns.add(nameWords.slice(start, end).join(""));
+  }
+  for (const { shownAs, terms, exactOnly } of IMITATION_TARGETS) {
+    for (const term of terms.map(normalise)) {
+      if (term === symbolKey || term === nameKey) return shownAs;
+      if (!exactOnly && term.length >= 4 && nameRuns.has(term)) return shownAs;
+    }
+  }
+  return undefined;
+}
+
+function normalise(text: string): string {
+  return text.toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function scam(reason: string): Verdict {
+  return { category: { name: "scam", provisional: false }, reason };
 }
 
 const FROZEN_MESSAGE =

@@ -37,3 +37,34 @@ export const PROTECTED_MINTS: Readonly<Record<Address, string>> = {
   BonK1YhkXEGLZzwtcvRTip3gAL9nCeQD7ppZBLXhtTs: "bonkSOL",
   Comp4ssDzXcLeu2MnLuGNNFC4cmLPMng8qWHPvzAMU1h: "compassSOL",
 };
+
+/**
+ * Names and symbols of Protected tokens that scams copy. A holding whose symbol or name
+ * matches one of these (but whose mint isn't on the allowlist) is Scam.
+ * Matching ignores case, spaces and punctuation. Terms shorter than 4 characters, and
+ * entries marked `exactOnly`, must match the whole symbol or name; longer terms also
+ * match as words inside a name ("Official Tether Bridge").
+ */
+export const IMITATION_TARGETS: readonly { shownAs: string; terms: readonly string[]; exactOnly?: boolean }[] = [
+  { shownAs: "SOL", terms: ["SOL", "WSOL", "Solana", "Wrapped SOL"], exactOnly: true },
+  { shownAs: "USDC", terms: ["USDC", "USD Coin"] },
+  { shownAs: "USDT", terms: ["USDT", "Tether", "Tether USD"] },
+  { shownAs: "PYUSD", terms: ["PYUSD", "PayPal USD"] },
+  { shownAs: "USDG", terms: ["USDG", "Global Dollar"] },
+  { shownAs: "USDe", terms: ["USDe", "Ethena USDe"] },
+  { shownAs: "USDS", terms: ["USDS"] },
+  { shownAs: "EURC", terms: ["EURC", "Euro Coin"] },
+  { shownAs: "FDUSD", terms: ["FDUSD", "First Digital USD"] },
+  { shownAs: "JitoSOL", terms: ["JitoSOL", "Jito Staked SOL"] },
+  { shownAs: "JupSOL", terms: ["JupSOL", "Jupiter Staked SOL"] },
+  { shownAs: "dSOL", terms: ["dSOL", "Drift Staked SOL"] },
+  { shownAs: "mSOL", terms: ["mSOL", "Marinade staked SOL"] },
+  { shownAs: "INF", terms: ["INF", "Sanctum Infinity"] },
+  { shownAs: "vSOL", terms: ["vSOL", "The Vault"] },
+  { shownAs: "JSOL", terms: ["JSOL", "JPOOL Solana Token"] },
+  { shownAs: "bSOL", terms: ["bSOL", "BlazeStake Staked SOL"] },
+  { shownAs: "hSOL", terms: ["hSOL", "Helius Staked SOL"] },
+  { shownAs: "stSOL", terms: ["stSOL", "Lido Staked SOL"] },
+  { shownAs: "bonkSOL", terms: ["bonkSOL", "bonk staked SOL"] },
+  { shownAs: "compassSOL", terms: ["compassSOL", "Compass SOL"] },
+];
