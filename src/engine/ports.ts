@@ -59,10 +59,22 @@ export interface TokenInfo {
   imageUrl?: string;
   /** GeckoTerminal trust score, 0-100. */
   gtScore?: number;
-  isHoneypot?: "yes" | "no" | "unknown";
+  /**
+   * Honeypot flag as GeckoTerminal reports it. The API documents `true` / `false` / `"unknown"`;
+   * `"yes"` / `"no"` are accepted too. On Solana it is usually `"unknown"`.
+   */
+  isHoneypot?: boolean | "yes" | "no" | "unknown";
+  /** Whether the mint still has a freeze authority; undefined when unknown. */
   freezeAuthority?: boolean;
   mintAuthority?: boolean;
   websites?: string[];
+}
+
+/** An onchain USD price for one mint, with the time of its last trade when known. */
+export interface TokenPrice {
+  priceUsd: number;
+  /** ISO 8601 time of the token's most recent trade in any pool. */
+  lastTradeAt?: string;
 }
 
 export interface Pool {
@@ -70,6 +82,8 @@ export interface Pool {
   name: string;
   liquidityUsd: number;
   volume24hUsd?: number;
+  /** ISO 8601 time of this pool's most recent trade. */
+  lastTradeAt?: string;
 }
 
 export interface Trade {
@@ -85,13 +99,20 @@ export interface Holder {
 }
 
 export interface MarketData {
-  /** Onchain USD prices, batched. Mints with no price map to null. */
-  getTokenPrices(mints: Address[]): Promise<Record<Address, number | null>>;
+  /**
+   * Onchain USD prices, batched (the adapter splits into calls of up to 100 mints).
+   * Includes tokens whose pools have been idle, so the last trade time is known.
+   * Mints with no price map to null or are missing.
+   */
+  getTokenPrices(mints: Address[]): Promise<Record<Address, TokenPrice | null>>;
   /** Token info and security data; null when GeckoTerminal has no data for the mint. */
   getTokenInfo(mint: Address): Promise<TokenInfo | null>;
-  /** Top pools by liquidity, highest first. */
-  getTopPools(mint: Address): Promise<Pool[]>;
-  /** Most recent trades, newest first. */
+  /** Each mint's most liquid pool, batched; null or missing when the token has no pool. */
+  getTopPools(mints: Address[]): Promise<Record<Address, Pool | null>>;
+  /**
+   * Trades in the last 30 days, newest first. Only asked for when no last trade time
+   * is known from the batched calls.
+   */
   getRecentTrades(mint: Address): Promise<Trade[]>;
   /** Optional: top holders. */
   getTopHolders?(mint: Address): Promise<Holder[]>;

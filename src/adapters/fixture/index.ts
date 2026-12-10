@@ -43,7 +43,15 @@ export interface MarketFixture {
   solUsd: number;
   tokens: Record<
     Address,
-    { info: TokenInfo | null; priceUsd: number | null; pools: Pool[]; trades: Trade[]; holders?: { address: Address; percentage: number }[] }
+    {
+      info: TokenInfo | null;
+      priceUsd: number | null;
+      /** ISO 8601 time of the last trade, as the batched price call reports it. */
+      lastTradeAt?: string;
+      pools: Pool[];
+      trades: Trade[];
+      holders?: { address: Address; percentage: number }[];
+    }
   >;
 }
 
@@ -74,13 +82,25 @@ export function createFixtureAdapters(fixtures: {
 
   const market: MarketData = {
     async getTokenPrices(mints) {
-      return Object.fromEntries(mints.map((mint) => [mint, token(mint)?.priceUsd ?? null]));
+      return Object.fromEntries(
+        mints.map((mint) => {
+          const data = token(mint);
+          if (data?.priceUsd == null) return [mint, null];
+          return [mint, { priceUsd: data.priceUsd, ...(data.lastTradeAt && { lastTradeAt: data.lastTradeAt }) }];
+        }),
+      );
     },
     async getTokenInfo(mint) {
       return token(mint)?.info ?? null;
     },
-    async getTopPools(mint) {
-      return token(mint)?.pools ?? [];
+    async getTopPools(mints) {
+      return Object.fromEntries(
+        mints.map((mint) => {
+          const pools = token(mint)?.pools ?? [];
+          const top = pools.reduce<Pool | null>((best, pool) => (!best || pool.liquidityUsd > best.liquidityUsd ? pool : best), null);
+          return [mint, top];
+        }),
+      );
     },
     async getRecentTrades(mint) {
       return token(mint)?.trades ?? [];

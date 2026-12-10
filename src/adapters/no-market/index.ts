@@ -12,8 +12,8 @@ export function createNoMarketData(): MarketData {
     async getTokenInfo() {
       return null;
     },
-    async getTopPools() {
-      return [];
+    async getTopPools(mints) {
+      return Object.fromEntries(mints.map((mint) => [mint, null]));
     },
     async getRecentTrades() {
       return [];
