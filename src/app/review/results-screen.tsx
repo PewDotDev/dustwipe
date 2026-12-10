@@ -59,7 +59,14 @@ export function ResultsScreen({
     <section aria-labelledby="results-title" className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5">
       <h2 id="results-title" className="text-lg font-semibold">
         {failed.length === 0 ? "All done" : `${done} of ${results.length} done`}
+        {chain.demo && <span className="sr-only"> (demo)</span>}
       </h2>
+
+      {chain.demo && (
+        <p className="rounded-3xl border border-amber-400/40 bg-amber-400/10 px-5 py-3 text-sm text-amber-200">
+          Demo results: nothing was signed or sent, and no wallet changed. Real results link to Solana Explorer.
+        </p>
+      )}
 
       <ul className="flex flex-col divide-y divide-white/10 rounded-3xl bg-surface px-5" aria-live="polite">
         {results.map(({ transaction, status, reason, explorerUrl }, i) => (
@@ -72,6 +79,7 @@ export function ResultsScreen({
                 }`}
               >
                 {status === "done" ? "Done" : "Failed"}
+                {chain.demo && " · demo"}
               </span>
             </div>
             {reason && <p className="text-sm text-muted">{reason}</p>}

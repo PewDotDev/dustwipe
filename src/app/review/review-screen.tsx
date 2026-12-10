@@ -251,7 +251,9 @@ export function ReviewScreen({
           className="min-h-14 rounded-full bg-sky-400 px-6 font-heading text-lg font-semibold text-background transition hover:bg-sky-300 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
         >
           {approving
-            ? "Waiting for your wallet…"
+            ? chain.demo
+              ? "Pretending to sign…"
+              : "Waiting for your wallet…"
             : `Approve in wallet · ${totals.transactions} ${totals.transactions === 1 ? "transaction" : "transactions"}`}
         </button>
         <p className="text-center text-xs text-muted" aria-live="polite">
@@ -263,7 +265,9 @@ export function ReviewScreen({
                 ? "Checking every transaction with the network first…"
                 : prompts > 1
                   ? `Your wallet will ask you ${prompts} times, once for each transaction.`
-                  : "Your wallet asks you once. Nothing happens until you approve."}
+                  : chain.demo
+                    ? "Demo: nothing is signed or sent. Approving shows what would happen."
+                    : "Your wallet asks you once. Nothing happens until you approve."}
         </p>
         {current.status === "error" && (
           <button

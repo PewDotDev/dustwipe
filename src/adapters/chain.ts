@@ -18,6 +18,8 @@ export interface Simulation {
 }
 
 export interface Chain {
+  /** True in demo mode: nothing is really signed or sent, and the screens say so. */
+  demo?: boolean;
   /**
    * Simulates each transaction as the owner would send it, without signing (signatures not
    * checked, latest blockhash swapped in). One entry per transaction.
