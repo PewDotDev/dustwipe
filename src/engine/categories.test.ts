@@ -181,6 +181,18 @@ describe("Dead rules", () => {
     );
   });
 
+  it("says less than a dollar on offer is next to nothing, rather than $0", async () => {
+    // A spam token from the demo wallet: a $3.73 price on $0.0008 on offer.
+    const token = healthyToken("SpamMint", {
+      priceUsd: 3.73,
+      pools: [{ address: "SpamPool", name: "SPAM / SOL", liquidityUsd: 0.0008 }],
+    });
+
+    expect((await verdict("SpamMint", token)).reason).toBe(
+      "Less than $1 is on offer for this token anywhere. That's too little for anyone to buy yours.",
+    );
+  });
+
   it("a token nobody has traded for over 30 days is Dead", async () => {
     expect(await verdict("IdleMint", healthyToken("IdleMint", { lastTradeAt: daysAgo(45) }))).toEqual({
       category: { name: "dead", provisional: false },

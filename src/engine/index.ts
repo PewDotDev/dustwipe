@@ -406,9 +406,8 @@ function judge(
   if (!info && !price && !topPool) return dead(NO_EXCHANGE, { provisional: true });
   if (!topPool) return dead(NO_EXCHANGE);
   if (topPool.liquidityUsd < CATEGORY_RULES.deadLiquidityBelowUsd) {
-    return dead(
-      `Only ${formatUsd(topPool.liquidityUsd)} is on offer for this token anywhere. That's too little for anyone to buy yours.`,
-    );
+    const onOffer = topPool.liquidityUsd < 1 ? "Less than $1" : `Only ${formatUsd(topPool.liquidityUsd)}`;
+    return dead(`${onOffer} is on offer for this token anywhere. That's too little for anyone to buy yours.`);
   }
   if (!lastTradeAt) return dead(`Nobody has traded this token in over ${CATEGORY_RULES.deadNoTradeDays} days.`);
   const idleDays = Math.floor((now.getTime() - Date.parse(lastTradeAt)) / DAY_MS);
