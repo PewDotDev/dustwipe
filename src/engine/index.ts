@@ -123,6 +123,21 @@ export interface CleanupView {
   emptyAccounts: EmptyAccount[];
   /** SOL's price in USD, for showing values in money people know. */
   solUsd: number;
+  /**
+   * The Junk pile, shown first, when there are at least the configured minimum of Scam and
+   * zero-value Dead holdings. Its holdings lead `cards`, in the pile's order.
+   */
+  junkPile?: JunkPile;
+}
+
+/** One card grouping every Scam and zero-value Dead holding, removed in one gesture. */
+export interface JunkPile {
+  /** The token accounts in the pile, in card order. */
+  accounts: Address[];
+  dead: number;
+  scam: number;
+  /** What burning them all gets back, rent included, in lamports. */
+  burnTotalLamports: bigint;
 }
 
 export interface BuildCardsInput {
@@ -205,7 +220,31 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
     }),
   );
   cards.sort((a, b) => estimatedSaleValueUsd(b) - estimatedSaleValueUsd(a));
-  return { cards, protectedTokens, emptyAccounts, solUsd };
+  const junk = cards.filter(isJunk);
+  if (junk.length < CATEGORY_RULES.junkPileMinimum) return { cards, protectedTokens, emptyAccounts, solUsd };
+  const junkPile: JunkPile = {
+    accounts: junk.map((card) => card.account),
+    dead: junk.filter((card) => card.category?.name === "dead").length,
+    scam: junk.filter((card) => card.category?.name === "scam").length,
+    burnTotalLamports: junk.reduce((sum, card) => sum + removeOutcome(card).backLamports, 0n),
+  };
+  return {
+    cards: [...junk, ...cards.filter((card) => !isJunk(card))],
+    protectedTokens,
+    emptyAccounts,
+    solUsd,
+    junkPile,
+  };
+}
+
+/**
+ * Junk pile material: Scam holdings, and Dead holdings with no Real sale value. A Dead verdict
+ * still waiting for its quote (a token GeckoTerminal doesn't know) may yet sell, so it stays out.
+ */
+function isJunk(card: Card): boolean {
+  if (card.keepOnly || !card.category || card.category.provisional) return false;
+  if (card.category.name === "scam") return true;
+  return card.category.name === "dead" && !card.sale?.realSaleValueUsd;
 }
 
 /**

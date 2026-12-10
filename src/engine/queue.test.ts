@@ -270,3 +270,46 @@ describe("card order", () => {
   });
 
 });
+
+const deadToken = (mint: string) => healthyToken(mint, { pools: [] });
+
+describe("the Junk pile", () => {
+  it("groups every Scam and zero-value Dead holding into one card that comes first", async () => {
+    const { view } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Scam: { token: scamToken("Scam") },
+      DeadOne: { token: deadToken("DeadOne") },
+      DeadTwo: { token: deadToken("DeadTwo") },
+    });
+
+    expect(view.junkPile).toEqual({
+      accounts: [accountOf("Scam"), accountOf("DeadOne"), accountOf("DeadTwo")],
+      dead: 2,
+      scam: 1,
+      burnTotalLamports: 3n * BURN_TOTAL,
+    });
+    expect(view.cards.map((card) => card.mint)).toEqual(["Scam", "DeadOne", "DeadTwo", "Alpha"]);
+  });
+
+  it("with fewer than 3 junk holdings there is no pile: they are ordinary cards, last", async () => {
+    const { view } = await wallet({
+      Scam: { token: scamToken("Scam") },
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      DeadOne: { token: deadToken("DeadOne") },
+    });
+
+    expect(view.junkPile).toBeUndefined();
+    expect(view.cards.map((card) => card.mint)).toEqual(["Alpha", "Scam", "DeadOne"]);
+  });
+
+  it("a token with no market data stays out of the pile: Jupiter may still buy it", async () => {
+    const { view } = await wallet({
+      Scam: { token: scamToken("Scam") },
+      DeadOne: { token: deadToken("DeadOne") },
+      Unknown: {},
+    });
+
+    expect(view.cards.find((card) => card.mint === "Unknown")?.category).toEqual({ name: "dead", provisional: true });
+    expect(view.junkPile).toBeUndefined();
+  });
+});
