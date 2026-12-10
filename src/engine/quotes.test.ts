@@ -261,19 +261,20 @@ describe("which quotes to fetch next", () => {
     const { wallet, market } = createFixtureAdapters({
       wallet: {
         owner: OWNER,
-        tokenAccounts: ["FirstMint", "ScamMint", "SecondMint", "ThirdMint", "FourthMint", "FifthMint"].map((mint) =>
+        tokenAccounts: ["FirstMint", "SecondMint", "ThirdMint", "FourthMint", "FifthMint", "ScamMint"].map((mint) =>
           account(mint),
         ),
       },
       market: {
         solUsd: SOL_USD,
         tokens: {
-          FirstMint: healthyToken("FirstMint"),
+          // Prices fall in card order; the Scam goes last, since nobody can buy it.
+          FirstMint: healthyToken("FirstMint", { priceUsd: 0.6 }),
+          SecondMint: healthyToken("SecondMint", { priceUsd: 0.5 }),
+          ThirdMint: healthyToken("ThirdMint", { priceUsd: 0.4 }),
+          FourthMint: healthyToken("FourthMint", { priceUsd: 0.3 }),
+          FifthMint: healthyToken("FifthMint", { priceUsd: 0.2 }),
           ScamMint: { ...healthyToken("ScamMint"), info: { ...healthyToken("ScamMint").info!, isHoneypot: true } },
-          SecondMint: healthyToken("SecondMint"),
-          ThirdMint: healthyToken("ThirdMint"),
-          FourthMint: healthyToken("FourthMint"),
-          FifthMint: healthyToken("FifthMint"),
         },
       },
       quotes: { quotes: {} },
@@ -284,9 +285,9 @@ describe("which quotes to fetch next", () => {
       "FirstMint",
       "SecondMint",
       "ThirdMint",
+      "FourthMint",
     ]);
     expect(cardsToConfirm(cards, { onScreen: 3, ahead: 3 }).map((card) => card.mint)).toEqual([
-      "ThirdMint",
       "FourthMint",
       "FifthMint",
     ]);

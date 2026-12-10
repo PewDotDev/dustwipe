@@ -197,11 +197,12 @@ describe("Dead rules", () => {
       }),
     });
 
-    expect(cards[0]).toMatchObject({
+    const byMint = (mint: string) => cards.find((card) => card.mint === mint);
+    expect(byMint("NoTradesMint")).toMatchObject({
       category: { name: "dead" },
       reason: "Nobody has traded this token in over 30 days.",
     });
-    expect(cards[1].category?.name).not.toBe("dead");
+    expect(byMint("RecentTradeMint")?.category?.name).not.toBe("dead");
   });
 
   it("a token with no market data at all is provisionally Dead until a sale is tried", async () => {

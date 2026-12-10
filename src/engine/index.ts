@@ -204,7 +204,18 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
       };
     }),
   );
+  cards.sort((a, b) => estimatedSaleValueUsd(b) - estimatedSaleValueUsd(a));
   return { cards, protectedTokens, emptyAccounts, solUsd };
+}
+
+/**
+ * The best guess at a card's Real sale value before its quote arrives, for card order:
+ * nothing for holdings nobody can buy (Scam, Dead, Keep only), else price × balance.
+ */
+function estimatedSaleValueUsd(card: Card): number {
+  if (card.sale) return card.sale.realSaleValueUsd;
+  if (card.keepOnly || card.category?.name === "scam" || card.category?.name === "dead") return 0;
+  return card.market.marketValueUsd;
 }
 
 /**

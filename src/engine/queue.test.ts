@@ -184,7 +184,9 @@ describe("the Queue and running totals", () => {
 
     const state = play(view, [remove("Scam"), remove("Dead"), remove("Dust")]);
 
-    expect(confirmed.map((card) => card.category?.name)).toEqual(["scam", "dead", "dust"]);
+    expect(confirmed.map((card) => [card.mint, card.category?.name])).toEqual(
+      expect.arrayContaining([["Scam", "scam"], ["Dead", "dead"], ["Dust", "dust"]]),
+    );
     expect(summariseQueue(state, confirmed).backSoFarLamports).toBe(3n * BURN_TOTAL);
   });
 
@@ -236,7 +238,7 @@ describe("the Queue and running totals", () => {
 
     const state = play(view, [remove("Frozen")]);
 
-    expect(summariseQueue(state, confirmed)).toMatchObject({ decided: 0, onScreen: accountOf("Frozen"), queue: [] });
+    expect(summariseQueue(state, confirmed)).toMatchObject({ decided: 0, queue: [] });
   });
 
   it("a card can be decided only once until it is undone", async () => {
@@ -252,4 +254,19 @@ describe("the Queue and running totals", () => {
       backSoFarLamports: sellTotal(30_000_000n),
     });
   });
+});
+
+describe("card order", () => {
+  it("cards come highest sale value first; tokens nobody can buy go last, whatever their price says", async () => {
+    const { view } = await wallet({
+      Small: { token: healthyToken("Small", { priceUsd: 0.2 }) },
+      FakePrice: { token: healthyToken("FakePrice", { priceUsd: 8, pools: [{ address: "P", name: "X", liquidityUsd: 200 }] }) },
+      Big: { token: healthyToken("Big", { priceUsd: 3 }) },
+      Scam: { token: scamToken("Scam") },
+      Middle: { token: healthyToken("Middle", { priceUsd: 1 }) },
+    });
+
+    expect(view.cards.map((card) => card.mint)).toEqual(["Big", "Middle", "Small", "FakePrice", "Scam"]);
+  });
+
 });
