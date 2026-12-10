@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCards, confirmCard } from "./index";
+import { buildCards, cardsToConfirm, confirmCard } from "./index";
 import {
   createFixtureAdapters,
   type MarketFixture,
@@ -253,5 +253,63 @@ describe("final categories from a Jupiter quote", () => {
         sale: undefined,
       },
     ]);
+  });
+});
+
+describe("which quotes to fetch next", () => {
+  it("asks for quotes in card order, for the card on screen and a few cards ahead, skipping final ones", async () => {
+    const { wallet, market } = createFixtureAdapters({
+      wallet: {
+        owner: OWNER,
+        tokenAccounts: ["FirstMint", "ScamMint", "SecondMint", "ThirdMint", "FourthMint", "FifthMint"].map((mint) =>
+          account(mint),
+        ),
+      },
+      market: {
+        solUsd: SOL_USD,
+        tokens: {
+          FirstMint: healthyToken("FirstMint"),
+          ScamMint: { ...healthyToken("ScamMint"), info: { ...healthyToken("ScamMint").info!, isHoneypot: true } },
+          SecondMint: healthyToken("SecondMint"),
+          ThirdMint: healthyToken("ThirdMint"),
+          FourthMint: healthyToken("FourthMint"),
+          FifthMint: healthyToken("FifthMint"),
+        },
+      },
+      quotes: { quotes: {} },
+    });
+    const { cards } = await buildCards({ owner: OWNER, wallet, market, now: NOW });
+
+    expect(cardsToConfirm(cards, { onScreen: 0, ahead: 3 }).map((card) => card.mint)).toEqual([
+      "FirstMint",
+      "SecondMint",
+      "ThirdMint",
+    ]);
+    expect(cardsToConfirm(cards, { onScreen: 3, ahead: 3 }).map((card) => card.mint)).toEqual([
+      "ThirdMint",
+      "FourthMint",
+      "FifthMint",
+    ]);
+  });
+});
+
+describe("final reason lines", () => {
+  it("use plain words: no market jargon and no data source names", async () => {
+    const cards = await confirmedCards({
+      SellMint: { token: healthyToken("SellMint"), quote: quote("SellMint", "30000000") },
+      ImpactMint: { token: healthyToken("ImpactMint"), quote: quote("ImpactMint", "30000000", { priceImpact: 0.3 }) },
+      DustMint: { token: healthyToken("DustMint"), quote: quote("DustMint", "10") },
+      RichMint: { token: healthyToken("RichMint"), quote: quote("RichMint", "900000000") },
+      NoRouteMint: { token: healthyToken("NoRouteMint") },
+      UnknownMint: { quote: quote("UnknownMint", "30000000") },
+      HookMint: { token: healthyToken("HookMint"), account: { extensions: { transferHook: true } } },
+    });
+
+    expect(cards.every((card) => card.category && !card.category.provisional)).toBe(true);
+    for (const { reason } of cards) {
+      expect(reason).not.toMatch(
+        /pool|liquidity|honeypot|gecko|coingecko|jupiter|slippage|price impact|swap|route|\bDEX\b|onchain|on-chain|lamport/i,
+      );
+    }
   });
 });

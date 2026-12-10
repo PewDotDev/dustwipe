@@ -207,6 +207,15 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
   return { cards, protectedTokens, emptyAccounts, solUsd };
 }
 
+/**
+ * The cards whose quotes to fetch next, in card order: the card on screen and the `ahead`
+ * cards after it, leaving out any whose Category is already final. Fetching only these keeps
+ * the first card from waiting for every quote in the wallet.
+ */
+export function cardsToConfirm(cards: Card[], { onScreen, ahead }: { onScreen: number; ahead: number }): Card[] {
+  return cards.slice(onScreen, onScreen + ahead + 1).filter((card) => card.category?.provisional);
+}
+
 export interface ConfirmCardInput {
   owner: Address;
   card: Card;
