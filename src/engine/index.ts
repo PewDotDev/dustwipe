@@ -485,19 +485,29 @@ export interface Swipe {
 export interface QueueState {
   /** The deck's cards, by token account, in the order they are shown. */
   readonly deck: readonly Address[];
+  /** Cards whose only Action is Keep (Frozen holdings, blocking token rules). */
+  readonly keepOnly: readonly Address[];
   /** Every swipe so far, oldest first; undo takes back the newest. */
   readonly swipes: readonly Swipe[];
 }
 
 export function startQueue(view: CleanupView): QueueState {
-  return { deck: view.cards.map((card) => card.account), swipes: [] };
+  return {
+    deck: view.cards.map((card) => card.account),
+    keepOnly: view.cards.filter((card) => card.keepOnly).map((card) => card.account),
+    swipes: [],
+  };
 }
 
 export function applyQueueEvent(state: QueueState, event: QueueEvent): QueueState {
   switch (event.type) {
     case "remove":
-    case "keep":
+    case "keep": {
+      const decidable =
+        state.deck.includes(event.account) && !state.swipes.some((swipe) => swipe.account === event.account);
+      if (!decidable || (event.type === "remove" && state.keepOnly.includes(event.account))) return state;
       return { ...state, swipes: [...state.swipes, { account: event.account, intent: event.type }] };
+    }
     case "undo":
       return { ...state, swipes: state.swipes.slice(0, -1) };
     case "change-how":

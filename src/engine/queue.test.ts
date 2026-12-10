@@ -227,4 +227,29 @@ describe("the Queue and running totals", () => {
       { account: accountOf("Beta"), action: "keep" },
     ]);
   });
+
+  it("a Frozen holding can only be kept: a Remove on it is ignored", async () => {
+    const { view, confirmed } = await wallet({
+      Frozen: { token: healthyToken("Frozen"), account: { frozen: true } },
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+    });
+
+    const state = play(view, [remove("Frozen")]);
+
+    expect(summariseQueue(state, confirmed)).toMatchObject({ decided: 0, onScreen: accountOf("Frozen"), queue: [] });
+  });
+
+  it("a card can be decided only once until it is undone", async () => {
+    const { view, confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Beta: { token: healthyToken("Beta"), quote: quote("Beta", 20_000_000n) },
+    });
+
+    const state = play(view, [remove("Alpha"), remove("Alpha"), keep("Alpha")]);
+
+    expect(summariseQueue(state, confirmed)).toMatchObject({
+      decided: 1,
+      backSoFarLamports: sellTotal(30_000_000n),
+    });
+  });
 });
