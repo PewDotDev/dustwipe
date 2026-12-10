@@ -1,23 +1,43 @@
-import type { Card } from "@/engine";
+import type { Card, CategoryName } from "@/engine";
+
+/** Badge text and colour per Category (blue = sell, orange = burn, pink = scam, grey = keep). */
+export const CATEGORY_BADGES: Record<CategoryName, { label: string; className: string }> = {
+  scam: { label: "Scam airdrop", className: "border-pink-400/50 bg-pink-400/10 text-pink-300" },
+  dead: { label: "Dead", className: "border-orange-400/50 bg-orange-400/10 text-orange-300" },
+  dust: { label: "Dust", className: "border-orange-400/50 bg-orange-400/10 text-orange-300" },
+  sellable: { label: "Live", className: "border-sky-400/50 bg-sky-400/10 text-sky-300" },
+  "worth-keeping": { label: "Worth keeping", className: "border-zinc-400/50 bg-zinc-400/10 text-zinc-300" },
+};
 
 export function HoldingCard({ card }: { card: Card }) {
   const symbol = card.symbol === card.mint ? shortAddress(card.mint) : card.symbol;
   const name = card.name === card.mint ? "Unknown token" : card.name;
+  const badge = card.category && CATEGORY_BADGES[card.category.name];
   return (
     <li className="rounded-2xl bg-surface p-4">
-      <h2 className="truncate text-lg font-semibold">{symbol}</h2>
-      <p className="truncate text-sm text-muted">{name}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-lg font-semibold">{symbol}</h2>
+          <p className="truncate text-sm text-muted">{name}</p>
+        </div>
+        {badge && (
+          <span
+            className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium uppercase tracking-wide ${badge.className}`}
+          >
+            {badge.label}
+            {card.category?.provisional && <span className="sr-only"> (not final yet)</span>}
+          </span>
+        )}
+        {card.keepOnly && (
+          <span className="shrink-0 rounded-full border border-zinc-500/40 px-2 py-0.5 text-xs font-medium uppercase tracking-wide">
+            Keep only
+          </span>
+        )}
+      </div>
       <p className="mt-2 tabular-nums">
         {card.balance} {symbol}
       </p>
-      {card.keepOnly && (
-        <p className="mt-2 text-sm text-muted">
-          <span className="mr-2 rounded-full border border-zinc-500/40 px-2 py-0.5 text-xs font-medium uppercase tracking-wide">
-            Keep only
-          </span>
-          {card.keepOnly.message}
-        </p>
-      )}
+      <p className="mt-2 text-sm text-muted">{card.reason}</p>
     </li>
   );
 }

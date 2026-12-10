@@ -4,6 +4,7 @@ import { buildCards } from "@/engine";
 import { DEMO_OWNER, createDemoAdapters } from "@/adapters/fixture";
 import { HoldingCard } from "./holding-card";
 import { WalletPanel } from "./wallet/wallet-panel";
+import { Attribution } from "./attribution";
 
 export default function Home(props: PageProps<"/">) {
   return (
@@ -48,6 +49,7 @@ async function Holdings({ searchParams }: { searchParams: PageProps<"/">["search
           <HoldingCard key={card.account} card={card} />
         ))}
       </ul>
+      <Attribution />
     </section>
   );
 }
