@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { applyQueueEvent, buildCards, confirmCard, startQueue, summariseQueue, type Card, type QueueEvent } from "./index";
+import {
+  applyQueueEvent,
+  buildCards,
+  confirmCard,
+  removeOptions,
+  startQueue,
+  summariseQueue,
+  type Card,
+  type QueueEvent,
+} from "./index";
 import {
   createFixtureAdapters,
   type MarketFixture,
@@ -374,5 +383,110 @@ describe("swiping the Junk pile", () => {
     const state = play(view, [remove("Scam"), keep("DeadOne")]);
 
     expect(summariseQueue(state, confirmed)).toMatchObject({ junkPileOnScreen: true, decided: 0, queue: [] });
+  });
+});
+
+describe("changing how a holding is removed", () => {
+  const changeHow = (mint: string, action: "sell" | "burn-and-reclaim" | "keep"): QueueEvent => ({
+    type: "change-how",
+    account: accountOf(mint),
+    action,
+  });
+
+  it("choosing Burn & reclaim for a Sellable holding queues the burn, and that card is done", async () => {
+    const { view, confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Beta: { token: healthyToken("Beta"), quote: quote("Beta", 20_000_000n) },
+    });
+
+    const summary = summariseQueue(play(view, [changeHow("Alpha", "burn-and-reclaim")]), confirmed);
+
+    expect(summary).toMatchObject({
+      decided: 1,
+      backSoFarLamports: BURN_TOTAL,
+      onScreen: accountOf("Beta"),
+      queue: [{ account: accountOf("Alpha"), action: "burn-and-reclaim" }],
+    });
+  });
+
+  it("choosing Sell for a Dust holding queues the sale at what the quote returns", async () => {
+    const { view, confirmed } = await wallet({
+      Dust: { token: healthyToken("Dust", { priceUsd: 0.000001 }), quote: quote("Dust", 50_000n) },
+    });
+
+    const summary = summariseQueue(play(view, [changeHow("Dust", "sell")]), confirmed);
+
+    expect(confirmed[0].category?.name).toBe("dust");
+    expect(summary).toMatchObject({
+      backSoFarLamports: sellTotal(50_000n),
+      queue: [{ account: accountOf("Dust"), action: "sell" }],
+    });
+  });
+
+  it("changing a queued holding replaces its decision in place; undo brings the old one back", async () => {
+    const { view, confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Beta: { token: healthyToken("Beta"), quote: quote("Beta", 20_000_000n) },
+    });
+    const swiped = [remove("Alpha"), keep("Beta")];
+
+    const changed = summariseQueue(play(view, [...swiped, changeHow("Alpha", "keep")]), confirmed);
+    const undone = summariseQueue(play(view, [...swiped, changeHow("Alpha", "keep"), undo]), confirmed);
+
+    expect(changed).toMatchObject({ decided: 2, backSoFarLamports: 0n });
+    expect(changed.queue.map(({ account, action }) => ({ account, action }))).toEqual([
+      { account: accountOf("Alpha"), action: "keep" },
+      { account: accountOf("Beta"), action: "keep" },
+    ]);
+    expect(undone).toMatchObject({ decided: 2, backSoFarLamports: sellTotal(30_000_000n) });
+  });
+
+  it("a Keep-only holding can only be changed to Keep", async () => {
+    const { view, confirmed } = await wallet({
+      Frozen: { token: healthyToken("Frozen"), account: { frozen: true }, quote: quote("Frozen", 30_000_000n) },
+    });
+
+    const state = play(view, [changeHow("Frozen", "sell"), changeHow("Frozen", "burn-and-reclaim")]);
+
+    expect(summariseQueue(state, confirmed)).toMatchObject({ decided: 0, queue: [] });
+    expect(summariseQueue(applyQueueEvent(state, changeHow("Frozen", "keep")), confirmed).queue).toMatchObject([
+      { action: "keep" },
+    ]);
+  });
+
+  it("Sell can never be queued for a Scam holding, alone or after the Junk pile is burned", async () => {
+    const scamWithQuote = { token: scamToken("Scam"), quote: quote("Scam", 900_000_000n) };
+    const alone = await wallet({ Scam: scamWithQuote });
+    const inPile = await wallet({
+      Scam: scamWithQuote,
+      DeadOne: { token: deadToken("DeadOne") },
+      DeadTwo: { token: deadToken("DeadTwo") },
+    });
+
+    const aloneState = play(alone.view, [changeHow("Scam", "sell")]);
+    const removedThenSold = play(alone.view, [remove("Scam"), changeHow("Scam", "sell")]);
+    const pileThenSold = play(inPile.view, [{ type: "remove-junk-pile" }, changeHow("Scam", "sell")]);
+
+    expect(summariseQueue(aloneState, alone.confirmed).queue).toEqual([]);
+    expect(summariseQueue(removedThenSold, alone.confirmed).queue).toMatchObject([{ action: "burn-and-reclaim" }]);
+    expect(summariseQueue(pileThenSold, inPile.confirmed).queue).toMatchObject([
+      { account: accountOf("Scam"), action: "burn-and-reclaim" },
+      { action: "burn-and-reclaim" },
+      { action: "burn-and-reclaim" },
+    ]);
+  });
+
+  it("a holding whose token rules block transfers can't be changed to Sell", async () => {
+    const { view, confirmed } = await wallet({
+      Hooked: {
+        token: healthyToken("Hooked"),
+        account: { program: "token-2022", extensions: { transferHook: true } },
+        quote: quote("Hooked", 30_000_000n),
+      },
+    });
+
+    const state = play(view, [changeHow("Hooked", "sell")]);
+
+    expect(summariseQueue(state, confirmed).queue).toEqual([]);
   });
 });

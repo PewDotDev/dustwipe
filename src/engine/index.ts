@@ -585,8 +585,16 @@ export function applyQueueEvent(state: QueueState, event: QueueEvent): QueueStat
       return pile === "pending" ? add({ junkPile: "remove" }) : state;
     case "split-junk-pile":
       return pile === "pending" ? add({ junkPile: "split" }) : state;
-    case "change-how":
-      throw new Error("Change-how is not built yet");
+    case "change-how": {
+      // Decides the card if it isn't yet, or replaces its decision (from the review screen);
+      // undo takes the edit back like any swipe.
+      const { account, action } = event;
+      if (!isOnDeck(state, account)) return state;
+      if (action === "keep") return add({ account, intent: "keep" });
+      if (state.keepOnly.includes(account)) return state;
+      if (action === "sell" && state.sellBlocked.includes(account)) return state;
+      return add({ account, intent: "remove", how: action });
+    }
   }
 }
 
@@ -626,7 +634,8 @@ export interface RemoveOutcome {
 
 /**
  * How a Remove on this card is carried out: Scam, Dead and Dust holdings are burned and their
- * account closed; others go whichever way the quote says returns more.
+ * account closed; others go whichever way the quote says returns more. `how` is the user's
+ * change-how choice; Sell is only honoured when there is a quote, and never for Scam.
  */
 export function removeOutcome(card: Card, how?: "sell" | "burn-and-reclaim"): RemoveOutcome {
   const burnBack = card.rentLamports - burnFeeLamports();
@@ -634,7 +643,9 @@ export function removeOutcome(card: Card, how?: "sell" | "burn-and-reclaim"): Re
     return { action: "burn-and-reclaim", backLamports: burnBack };
   }
   if (card.category?.provisional) return { action: "undecided", backLamports: burnBack };
-  if (card.sale?.recommended === "sell") return { action: "sell", backLamports: card.sale.sellTotalLamports };
+  if (card.sale?.quote && (how === "sell" || card.sale.recommended === "sell")) {
+    return { action: "sell", backLamports: card.sale.sellTotalLamports };
+  }
   return { action: "burn-and-reclaim", backLamports: burnBack };
 }
 
