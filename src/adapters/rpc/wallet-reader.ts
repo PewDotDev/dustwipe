@@ -15,23 +15,25 @@ const MAX_ACCOUNTS_PER_CALL = 100;
 
 /**
  * Token-2022 extensions that never stop Dustwipe from burning and closing.
- * Anything not listed here, or listed in the blocking checks below, makes the holding Keep only.
+ * Any extension not listed here (or handled explicitly below) is treated as blocking.
  */
 const HARMLESS_ACCOUNT_EXTENSIONS = new Set([
+  "uninitialized",
   "immutableOwner",
   "transferFeeAmount", // withheld fees are moved to the mint first
   "memoTransfer", // only affects incoming transfers
-  "cpiGuard", // only restricts closing through CPI; Dustwipe closes at the top level
-  "nonTransferableAccount",
-  "transferHookAccount",
+  "cpiGuard", // only restricts burning/closing through CPI; Dustwipe acts at the top level
+  "nonTransferableAccount", // can still be burned and closed
+  "transferHookAccount", // hooks don't run on burn
   "pausableAccount", // the mint's pausableConfig says whether it is paused
 ]);
+/** Mint extensions that make burning fail (an empty account can still be closed). */
+const BURN_BLOCKING_MINT_EXTENSIONS = new Set(["confidentialMintBurn"]);
 const HARMLESS_MINT_EXTENSIONS = new Set([
   "transferFeeConfig",
   "mintCloseAuthority",
   "confidentialTransferMint",
   "confidentialTransferFeeConfig",
-  "confidentialMintBurn",
   "defaultAccountState",
   "nonTransferable",
   "interestBearingConfig",
@@ -44,7 +46,8 @@ const HARMLESS_MINT_EXTENSIONS = new Set([
   "groupMemberPointer",
   "tokenGroupMember",
   "scaledUiAmountConfig",
-  "pausableConfig", // blocking only when paused, checked below
+  "pausableConfig", // blocks burning only when paused, checked below
+  "permissionedBurnConfig", // blocks burning only when an authority is set, checked below
 ]);
 /** Mint extensions that mark a Token-2022 NFT collection or collection member. */
 const NFT_GROUP_EXTENSIONS = new Set(["tokenGroup", "tokenGroupMember", "groupPointer", "groupMemberPointer"]);
@@ -56,6 +59,8 @@ interface ParsedExtension {
 
 interface ParsedTokenAccountInfo {
   mint: Address;
+  owner: Address;
+  closeAuthority?: Address;
   state: "initialized" | "frozen" | "uninitialized";
   isNative?: boolean;
   rentExemptReserve?: { amount: string };
@@ -153,7 +158,7 @@ export function createRpcWalletReader(rpcUrl: string): WalletReader {
             program,
             rentLamports,
             frozen: info.state === "frozen",
-            extensions: readExtensions(info.extensions ?? [], mint?.extensions ?? []),
+            extensions: readExtensions(info, mint ?? null),
             nft: {
               ...(mint && { supply: BigInt(mint.supply) }),
               hasCollectionOrEditionMetadata:
@@ -167,11 +172,16 @@ export function createRpcWalletReader(rpcUrl: string): WalletReader {
   };
 }
 
-function readExtensions(accountExtensions: ParsedExtension[], mintExtensions: ParsedExtension[]): TokenExtensions {
+/** `mint` is null when the mint account no longer exists (it was closed). */
+function readExtensions(account: ParsedTokenAccountInfo, mint: ParsedMintInfo | null): TokenExtensions {
   const extensions: TokenExtensions = {};
   const closeBlockers: string[] = [];
+  const burnBlockers: string[] = [];
 
-  for (const { extension, state } of accountExtensions) {
+  if (account.closeAuthority && account.closeAuthority !== account.owner) closeBlockers.push("closeAuthority");
+  if (!mint) burnBlockers.push("mint closed");
+
+  for (const { extension, state } of account.extensions ?? []) {
     if (extension === "transferFeeAmount") {
       extensions.transferFee = { withheldAmount: BigInt(String(state?.withheldAmount ?? 0)) };
     } else if (!HARMLESS_ACCOUNT_EXTENSIONS.has(extension)) {
@@ -180,14 +190,18 @@ function readExtensions(accountExtensions: ParsedExtension[], mintExtensions: Pa
     }
   }
 
-  for (const { extension, state } of mintExtensions) {
+  for (const { extension, state } of mint?.extensions ?? []) {
     if (extension === "transferHook" && state?.programId) extensions.transferHook = true;
     else if (extension === "nonTransferable") extensions.nonTransferable = true;
-    else if (extension === "pausableConfig" && state?.paused === true) closeBlockers.push("pausableConfig (paused)");
-    else if (!HARMLESS_MINT_EXTENSIONS.has(extension)) closeBlockers.push(extension);
+    else if (extension === "pausableConfig" && state?.paused === true) burnBlockers.push("paused");
+    else if (extension === "permissionedBurnConfig" && state?.authority) burnBlockers.push("permissioned burn");
+    else if (BURN_BLOCKING_MINT_EXTENSIONS.has(extension) || !HARMLESS_MINT_EXTENSIONS.has(extension)) {
+      burnBlockers.push(extension);
+    }
   }
 
   if (closeBlockers.length > 0) extensions.closeBlockers = closeBlockers;
+  if (burnBlockers.length > 0) extensions.burnBlockers = burnBlockers;
   return extensions;
 }
 
