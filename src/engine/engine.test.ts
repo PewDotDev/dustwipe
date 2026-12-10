@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCards } from "./index";
+import { buildCards, confirmCard } from "./index";
 import { DEMO_OWNER, createDemoAdapters } from "../adapters/fixture";
 
 describe("cleanup engine: wallet + market data -> cards", () => {
@@ -29,6 +29,21 @@ describe("cleanup engine: wallet + market data -> cards", () => {
         symbol: "USDC",
         balance: "5000",
       },
+    ]);
+  });
+
+  it("confirms the demo wallet's cards with recorded Jupiter quotes", async () => {
+    const { wallet, market, quoter } = createDemoAdapters();
+    const view = await buildCards({ owner: DEMO_OWNER, wallet, market });
+
+    const cards = await Promise.all(
+      view.cards.map((card) => confirmCard({ owner: DEMO_OWNER, card, quoter, solUsd: view.solUsd })),
+    );
+
+    expect(cards.map((card) => card.category)).toEqual([
+      { name: "sellable", provisional: false },
+      { name: "dust", provisional: false },
+      { name: "scam", provisional: false },
     ]);
   });
 });

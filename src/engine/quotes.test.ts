@@ -65,7 +65,7 @@ function quote(mint: string, outLamports: string, overrides: Partial<QuoteFixtur
     setupInstructions: [],
     swapInstruction: instruction,
     otherInstructions: [],
-    addressLookupTableAddresses: [],
+    addressLookupTables: {},
     ...overrides,
   };
 }

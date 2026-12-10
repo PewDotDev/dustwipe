@@ -147,7 +147,8 @@ export interface SellQuote {
   swapInstruction: InstructionData;
   cleanupInstruction?: InstructionData;
   otherInstructions: InstructionData[];
-  addressLookupTableAddresses: Address[];
+  /** Address lookup tables the swap uses, already resolved: table address -> its addresses. */
+  addressLookupTables: Record<Address, Address[]>;
 }
 
 export interface SwapQuoter {

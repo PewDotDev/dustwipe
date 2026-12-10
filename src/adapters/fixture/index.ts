@@ -6,13 +6,13 @@ import type {
   Address,
   MarketData,
   Pool,
-  SellQuote,
   SwapQuoter,
   TokenAccount,
   TokenInfo,
   Trade,
   WalletReader,
 } from "@/engine";
+import { quoteFromJson, type SellQuoteJson } from "@/adapters/jupiter/wire";
 import demoWallet from "@/fixtures/demo/wallet.json";
 import demoMarket from "@/fixtures/demo/market.json";
 import demoQuotes from "@/fixtures/demo/quotes.json";
@@ -57,11 +57,7 @@ export interface MarketFixture {
 
 export interface QuotesFixture {
   /** Recorded `/build` responses keyed by input mint, bigints as strings. */
-  quotes: Record<Address, Omit<SellQuote, "inAmount" | "outLamports" | "minOutLamports"> & {
-    inAmount: string;
-    outLamports: string;
-    minOutLamports: string;
-  }>;
+  quotes: Record<Address, SellQuoteJson>;
 }
 
 export const DEMO_OWNER: Address = demoWallet.owner;
@@ -116,13 +112,7 @@ export function createFixtureAdapters(fixtures: {
   const quoter: SwapQuoter = {
     async quoteSellAll({ mint }) {
       const quote = fixtures.quotes.quotes[mint];
-      if (!quote) return null;
-      return {
-        ...quote,
-        inAmount: BigInt(quote.inAmount),
-        outLamports: BigInt(quote.outLamports),
-        minOutLamports: BigInt(quote.minOutLamports),
-      };
+      return quote ? quoteFromJson(quote) : null;
     },
   };
 
