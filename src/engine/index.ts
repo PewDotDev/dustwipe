@@ -3,7 +3,8 @@
  *
  *   1. wallet + market data -> cards      (buildCards)
  *   2. swipe / undo / change-how events -> the Queue  (startQueue, applyQueueEvent)
- *   3. Queue -> unsigned, labelled transactions        (buildTransactions)
+ *   review: the Queue as rows and totals               (settleRemoves, reviewQueue, reviewTotals)
+ *   3. reviewed Queue -> unsigned, labelled transactions (buildTransactions; mocked for now)
  *
  * It reads the outside world only through the ports in ./ports.
  */
@@ -735,21 +736,189 @@ export function summariseQueue(state: QueueState, cards: readonly Card[]): Queue
 }
 
 // ---------------------------------------------------------------------------
-// Stage 3: Queue -> unsigned, packed, labelled transactions (not built yet)
+// The review screen: the whole plan, what it gets back, and the transactions to approve
+
+/** One queued holding on the review screen. */
+export interface ReviewItem {
+  account: Address;
+  /** The card as it is now. */
+  card: Card;
+  /** What this holding brings back before network fees: the sale's output plus Rent, or Rent alone. */
+  backLamports: bigint;
+}
+
+export interface ReviewRow {
+  items: ReviewItem[];
+  /** The row's total before network fees, in lamports. */
+  backLamports: bigint;
+}
+
+export interface Review {
+  /** "Sell N". */
+  sell: ReviewRow;
+  /** "Burn & reclaim N". */
+  burnAndReclaim: ReviewRow;
+  /** "Close N empty accounts", with their actual Rent. */
+  close: { accounts: EmptyAccount[]; backLamports: bigint };
+  /** "Keep N": kept or never swiped cards, plus the Protected tokens (counted, never shown). */
+  keep: { cards: Card[]; count: number };
+  /** "Can't remove N": Frozen holdings and holdings whose token rules block removing them. */
+  cantRemove: { cards: Card[]; count: number };
+  /** Removes still waiting for the quote that settles them to Sell or Burn & reclaim. */
+  unsettled: ReviewItem[];
+}
+
+/**
+ * The Queue as the review screen shows it: one row per Action, judged against the latest
+ * version of each card. Every row counts what it gets back before network fees, at each
+ * account's actual Rent; the fees come from the transaction plan (see `reviewTotals`).
+ */
+export function reviewQueue(state: QueueState, view: CleanupView, cards: readonly Card[]): Review {
+  const decided = decisions(state);
+  const sell: ReviewItem[] = [];
+  const burnAndReclaim: ReviewItem[] = [];
+  const unsettled: ReviewItem[] = [];
+  const keep: Card[] = [];
+  const cantRemove: Card[] = [];
+  const byAccount = new Map(cards.map((card) => [card.account, card]));
+  for (const { account, intent, how } of decided.values()) {
+    const card = byAccount.get(account);
+    if (!card || card.keepOnly || intent === "keep") continue;
+    const { action } = removeOutcome(card, how);
+    if (action === "sell") sell.push({ account, card, backLamports: card.sale!.quote!.outLamports + card.rentLamports });
+    else if (action === "burn-and-reclaim") burnAndReclaim.push({ account, card, backLamports: card.rentLamports });
+    else unsettled.push({ account, card, backLamports: card.rentLamports });
+  }
+  for (const card of cards) {
+    if (card.keepOnly) cantRemove.push(card);
+    else if (decided.get(card.account)?.intent !== "remove") keep.push(card);
+  }
+  const total = (items: { backLamports: bigint }[]) => items.reduce((sum, item) => sum + item.backLamports, 0n);
+  return {
+    sell: { items: sell, backLamports: total(sell) },
+    burnAndReclaim: { items: burnAndReclaim, backLamports: total(burnAndReclaim) },
+    close: {
+      accounts: view.emptyAccounts,
+      backLamports: view.emptyAccounts.reduce((sum, { rentLamports }) => sum + rentLamports, 0n),
+    },
+    keep: { cards: keep, count: keep.length + view.protectedTokens.length },
+    cantRemove: { cards: cantRemove, count: cantRemove.length },
+    unsettled,
+  };
+}
+
+export interface SettleRemovesInput {
+  owner: Address;
+  state: QueueState;
+  cards: readonly Card[];
+  quoter: SwapQuoter;
+  solUsd: number;
+}
+
+/**
+ * Settles every Remove swiped before its quote arrived: fetches the quote for each and returns
+ * the cards with those confirmed, so the review shows them as Sell or Burn & reclaim. Only those
+ * Removes are quoted. A quote that can't be fetched leaves its card waiting (in `failed`).
+ */
+export async function settleRemoves({
+  owner,
+  state,
+  cards,
+  quoter,
+  solUsd,
+}: SettleRemovesInput): Promise<{ cards: Card[]; failed: Address[] }> {
+  const decided = decisions(state);
+  const waiting = (card: Card) => {
+    const decision = decided.get(card.account);
+    return decision?.intent === "remove" && removeOutcome(card, decision.how).action === "undecided";
+  };
+  const failed: Address[] = [];
+  const settled = await Promise.all(
+    cards.map(async (card) => {
+      if (!waiting(card)) return card;
+      try {
+        return await confirmCard({ owner, card, quoter, solUsd });
+      } catch {
+        failed.push(card.account);
+        return card;
+      }
+    }),
+  );
+  return { cards: settled, failed: cards.filter((card) => failed.includes(card.account)).map((card) => card.account) };
+}
+
+export interface ReviewTotals {
+  /** "Network fees": what the plan's transactions are expected to cost, priority fees included. */
+  networkFeesLamports: bigint;
+  /** "You get back": every row's total less the network fees. */
+  youGetBackLamports: bigint;
+  youGetBackUsd: number;
+  /** N in "Approve in wallet · N transactions". */
+  transactions: number;
+  /** False while a Remove still waits for its quote, or when there is nothing to approve. */
+  canApprove: boolean;
+}
+
+/** The review screen's totals, with the network fees taken from the transaction plan. */
+export function reviewTotals(review: Review, plan: TransactionPlan, solUsd: number): ReviewTotals {
+  const networkFeesLamports = plan.transactions.reduce((sum, tx) => sum + tx.feeLamports, 0n);
+  const backLamports = review.sell.backLamports + review.burnAndReclaim.backLamports + review.close.backLamports;
+  const youGetBackLamports = backLamports - networkFeesLamports;
+  return {
+    networkFeesLamports,
+    youGetBackLamports,
+    youGetBackUsd: lamportsToUsd(youGetBackLamports, solUsd),
+    transactions: plan.transactions.length,
+    canApprove: review.unsettled.length === 0 && plan.transactions.length > 0,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Stage 3: the reviewed Queue -> unsigned, packed, labelled transactions
 
 export interface PlannedTransaction {
   /** Human-readable label, e.g. "Sell BONK" or "Burn & reclaim 12 tokens". */
   label: string;
   instructions: InstructionData[];
   addressLookupTableAddresses: Address[];
+  /** Expected network fee for this transaction (base fee + priority fee), in lamports. */
+  feeLamports: bigint;
 }
 
 export interface TransactionPlan {
   transactions: PlannedTransaction[];
 }
 
-export function buildTransactions(owner: Address, queue: QueueState): TransactionPlan {
+/**
+ * The transactions that carry out a review. MOCKED until the transaction tickets land: it packs
+ * the way the fee estimates assume (one Sell per transaction; Burn & reclaim and Close packed
+ * `burnsPerTransactionEstimate` to a transaction), with no instructions yet. Removes still
+ * waiting for their quote are left out until they are settled.
+ */
+export function buildTransactions(owner: Address, review: Review): TransactionPlan {
   void owner;
-  void queue;
-  throw new Error("Transaction stage is not built yet");
+  const feeLamports = sellFeeLamports();
+  const transactions: PlannedTransaction[] = review.sell.items.map(({ card }) => ({
+    label: `Sell ${card.symbol}`,
+    instructions: [],
+    addressLookupTableAddresses: [],
+    feeLamports,
+  }));
+  const burns = review.burnAndReclaim.items.map(() => "burn" as const);
+  const closes = review.close.accounts.map(() => "close" as const);
+  const batch = Number(CATEGORY_RULES.burnsPerTransactionEstimate);
+  const pairs = [...burns, ...closes];
+  for (let start = 0; start < pairs.length; start += batch) {
+    const chunk = pairs.slice(start, start + batch);
+    const burned = chunk.filter((kind) => kind === "burn").length;
+    const closed = chunk.length - burned;
+    const label = [
+      burned && `Burn & reclaim ${burned} ${burned === 1 ? "token" : "tokens"}`,
+      closed && `Close ${closed} empty ${closed === 1 ? "account" : "accounts"}`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    transactions.push({ label, instructions: [], addressLookupTableAddresses: [], feeLamports });
+  }
+  return { transactions };
 }
