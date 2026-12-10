@@ -248,3 +248,60 @@ describe("Provisional categories for every other priced holding", () => {
     ]);
   });
 });
+
+describe("Category order", () => {
+  it("a Frozen scam token is Keep only, with the frozen explanation and no Category", async () => {
+    const [card] = await cardsFor(
+      { FrozenScamMint: withInfo("FrozenScamMint", { isHoneypot: true }) },
+      [account("FrozenScamMint", { frozen: true })],
+    );
+
+    expect({ category: card.category, reason: card.reason, keepOnly: card.keepOnly?.reason }).toEqual({
+      category: undefined,
+      reason: "The token's creator froze this in your wallet. Nothing can remove it, but it can't harm you.",
+      keepOnly: "frozen",
+    });
+  });
+
+  it("Scam comes before Dead: a link-carrying token nobody trades is Scam", async () => {
+    const token = withInfo("LinkNoPoolMint", { name: "Go to win-big.fun" }, { pools: [], priceUsd: null });
+
+    expect((await verdict("LinkNoPoolMint", token)).category).toEqual({ name: "scam", provisional: false });
+  });
+
+  it("Dead comes before Worth keeping: a high price nobody can pay is Dead", async () => {
+    // 10 tokens at $80 look like $800, but only $300 is on offer
+    const token = healthyToken("FakePriceMint", {
+      priceUsd: 80,
+      pools: [{ address: "FakePricePool", name: "FAKE / SOL", liquidityUsd: 300 }],
+    });
+
+    expect((await verdict("FakePriceMint", token)).category).toEqual({ name: "dead", provisional: false });
+  });
+});
+
+describe("Reason lines", () => {
+  it("use plain words: no market jargon and no data source names", async () => {
+    const cards = await cardsFor({
+      TrapMint: withInfo("TrapMint", { isHoneypot: true }),
+      FakeUsdcMint: withInfo("FakeUsdcMint", { symbol: "USDC" }),
+      LinkMint: withInfo("LinkMint", { name: "claim at www.prize.example" }),
+      FreezeNoPoolMint: withInfo("FreezeNoPoolMint", { freezeAuthority: true }, { pools: [] }),
+      FreezeLowScoreMint: withInfo("FreezeLowScoreMint", { freezeAuthority: true, gtScore: 5 }),
+      NoPoolMint: healthyToken("NoPoolMint", { pools: [] }),
+      ThinMint: healthyToken("ThinMint", { pools: [{ address: "ThinPool", name: "THIN / SOL", liquidityUsd: 80 }] }),
+      IdleMint: healthyToken("IdleMint", { lastTradeAt: daysAgo(90) }),
+      UnknownMint: undefined,
+      SellableMint: healthyToken("SellableMint"),
+      RichMint: healthyToken("RichMint", { priceUsd: 100 }),
+      CrumbMint: healthyToken("CrumbMint", { priceUsd: 0.00001 }),
+    });
+
+    expect(cards).toHaveLength(12);
+    for (const { reason } of cards) {
+      expect(reason).not.toMatch(
+        /pool|liquidity|honeypot|gecko|coingecko|jupiter|gt[ _]?score|authority|rug|slippage|\bDEX\b|onchain|on-chain/i,
+      );
+    }
+  });
+});
