@@ -126,8 +126,8 @@ function OptionButton({
       disabled={pending}
       className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl border bg-background/40 p-4 text-left transition hover:bg-white/5 disabled:cursor-wait disabled:opacity-60 ${text.tone}`}
     >
-      <span className="flex flex-col gap-1">
-        <span className="flex items-center gap-2 font-heading text-base font-semibold">
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-2 font-heading text-base font-semibold">
           {text.label}
           {option.recommended && (
             <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-foreground">
@@ -143,9 +143,8 @@ function OptionButton({
         ) : (
           <>
             <span className="block font-semibold text-foreground">+{formatSol(option.backLamports)} SOL</span>
-            <span className="block text-xs text-muted">
-              ≈ {formatUsd(lamportsToUsd(option.backLamports, solUsd))} · rent included
-            </span>
+            <span className="block text-xs text-muted">≈ {formatUsd(lamportsToUsd(option.backLamports, solUsd))}</span>
+            <span className="block text-xs text-muted">rent included</span>
           </>
         )}
       </span>
