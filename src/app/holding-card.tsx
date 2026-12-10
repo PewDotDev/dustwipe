@@ -9,56 +9,103 @@ export const CATEGORY_BADGES: Record<CategoryName, { label: string; className: s
   "worth-keeping": { label: "Worth keeping", className: "border-zinc-400/50 bg-zinc-400/10 text-zinc-300" },
 };
 
+const CHECKING = "Checking sale price…";
+
+/** The face of one card: token, Category badge, balance, reason line and what each Action returns. */
 export function HoldingCard({ card }: { card: Card }) {
-  const symbol = card.symbol === card.mint ? shortAddress(card.mint) : card.symbol;
+  const symbol = displaySymbol(card);
   const name = card.name === card.mint ? "Unknown token" : card.name;
   const badge = card.category && CATEGORY_BADGES[card.category.name];
+  const checking = Boolean(card.category?.provisional);
   return (
-    <li className="rounded-2xl bg-surface p-4">
+    <div className="flex h-full flex-col gap-3 rounded-3xl border border-white/10 bg-surface p-5 shadow-xl shadow-black/40">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold">{symbol}</h2>
-          <p className="truncate text-sm text-muted">{name}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <TokenAvatar card={card} symbol={symbol} />
+          <div className="min-w-0">
+            <h2 className="truncate text-xl font-semibold">{symbol}</h2>
+            <p className="truncate text-sm text-muted">{name}</p>
+          </div>
         </div>
         {badge && (
           <span
-            className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium uppercase tracking-wide ${badge.className}`}
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${badge.className}`}
           >
             {badge.label}
-            {card.category?.provisional && <span className="sr-only"> (not final yet)</span>}
+            {checking && <span className="sr-only"> (not final yet)</span>}
           </span>
         )}
         {card.keepOnly && (
-          <span className="shrink-0 rounded-full border border-zinc-500/40 px-2 py-0.5 text-xs font-medium uppercase tracking-wide">
+          <span className="shrink-0 rounded-full border border-zinc-500/40 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-zinc-300">
             Keep only
           </span>
         )}
       </div>
-      <p className="mt-2 tabular-nums">
-        {card.balance} {symbol}
+      <p className="text-lg tabular-nums">
+        {card.balance} <span className="text-muted">{symbol}</span>
       </p>
-      <p className="mt-2 text-sm text-muted">{card.reason}</p>
-      {card.sale?.quote && (
-        <p className="mt-2 text-sm tabular-nums">
-          Sell +{formatSol(card.sale.sellTotalLamports)} SOL · Burn &amp; reclaim +{formatSol(card.sale.burnTotalLamports)} SOL
-          <span className="text-muted"> (rent included)</span>
-        </p>
-      )}
-      {card.market.priceSource === "jupiter" && (
-        <p className="mt-2 text-xs text-muted">
-          Price from{" "}
-          <a href="https://jup.ag" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-            Jupiter
-          </a>
-        </p>
-      )}
-    </li>
+      <p className="text-base leading-relaxed">{card.reason}</p>
+      <div className="mt-auto flex flex-col gap-1 text-sm">
+        {checking && !card.reason.endsWith(CHECKING) && (
+          <p className="flex items-center gap-2 text-muted" aria-live="polite">
+            <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-muted" />
+            {CHECKING}
+          </p>
+        )}
+        {card.sale?.quote && (
+          <p className="tabular-nums">
+            Sell +{formatSol(card.sale.sellTotalLamports)} SOL · Burn &amp; reclaim +
+            {formatSol(card.sale.burnTotalLamports)} SOL
+            <span className="text-muted"> (rent included)</span>
+          </p>
+        )}
+        {card.sale?.quote && (
+          <p className="text-xs text-muted tabular-nums">≈ {formatUsd(card.sale.realSaleValueUsd)} if sold</p>
+        )}
+        {card.market.priceSource === "jupiter" && (
+          <p className="text-xs text-muted">
+            Price from{" "}
+            <a href="https://jup.ag" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              Jupiter
+            </a>
+          </p>
+        )}
+      </div>
+    </div>
   );
+}
+
+function TokenAvatar({ card, symbol }: { card: Card; symbol: string }) {
+  if (card.imageUrl) {
+    // Token logos come from many hosts; a plain img avoids allow-listing each one.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={card.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-full bg-background object-cover" />;
+  }
+  return (
+    <span
+      aria-hidden
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-background text-sm font-semibold text-muted"
+    >
+      {symbol.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "?"}
+    </span>
+  );
+}
+
+export function displaySymbol(card: Card): string {
+  return card.symbol === card.mint ? shortAddress(card.mint) : card.symbol;
 }
 
 /** Lamports as SOL, to 4 decimal places; negative totals show as 0 gained. */
 export function formatSol(lamports: bigint): string {
   return (Number(lamports > 0n ? lamports : 0n) / 1e9).toFixed(4);
+}
+
+export function lamportsToUsd(lamports: bigint, solUsd: number): number {
+  return (Number(lamports > 0n ? lamports : 0n) / 1e9) * solUsd;
+}
+
+export function formatUsd(usd: number): string {
+  return `US$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function shortAddress(address: string): string {
