@@ -505,6 +505,37 @@ export function applyQueueEvent(state: QueueState, event: QueueEvent): QueueStat
   }
 }
 
+/**
+ * What a Remove does to a card, and the SOL it brings back (rent included). A Remove on a card
+ * still waiting for its quote is "undecided": it is settled to Sell or Burn & reclaim once the
+ * quote arrives, and until then counts only what burning would surely bring back.
+ */
+export interface RemoveOutcome {
+  action: "sell" | "burn-and-reclaim" | "undecided";
+  backLamports: bigint;
+}
+
+/**
+ * How a Remove on this card is carried out: Scam, Dead and Dust holdings are burned and their
+ * account closed; others go whichever way the quote says returns more.
+ */
+export function removeOutcome(card: Card): RemoveOutcome {
+  const burnBack = card.rentLamports - burnFeeLamports();
+  if (card.category?.name === "scam") return { action: "burn-and-reclaim", backLamports: burnBack };
+  if (card.category?.provisional) return { action: "undecided", backLamports: burnBack };
+  if (card.sale?.recommended === "sell") return { action: "sell", backLamports: card.sale.sellTotalLamports };
+  return { action: "burn-and-reclaim", backLamports: burnBack };
+}
+
+export interface QueuedItem {
+  account: Address;
+  /** The card as it is now (it may have changed since the swipe, when its quote arrived). */
+  card: Card;
+  action: "keep" | RemoveOutcome["action"];
+  /** SOL this item brings back, rent included; 0 for Keep. */
+  backLamports: bigint;
+}
+
 export interface QueueSummary {
   /** "X of N": cards decided so far, out of all cards in the deck. */
   decided: number;
@@ -513,6 +544,8 @@ export interface QueueSummary {
   backSoFarLamports: bigint;
   /** The token account of the card in front of the user; undefined once every card is decided. */
   onScreen?: Address;
+  /** Every decision so far, in swipe order. */
+  queue: QueuedItem[];
 }
 
 /**
@@ -521,15 +554,25 @@ export interface QueueSummary {
  */
 export function summariseQueue(state: QueueState, cards: readonly Card[]): QueueSummary {
   const byAccount = new Map(cards.map((card) => [card.account, card]));
-  let backSoFarLamports = 0n;
-  for (const swipe of state.swipes) {
-    const card = byAccount.get(swipe.account);
-    if (!card || swipe.intent !== "remove") continue;
-    if (card.sale) backSoFarLamports += card.sale.recommended === "sell" ? card.sale.sellTotalLamports : card.sale.burnTotalLamports;
+  const queue: QueuedItem[] = [];
+  for (const { account, intent } of state.swipes) {
+    const card = byAccount.get(account);
+    if (!card) continue;
+    if (intent === "keep") {
+      queue.push({ account, card, action: "keep", backLamports: 0n });
+    } else {
+      const { action, backLamports } = removeOutcome(card);
+      queue.push({ account, card, action, backLamports });
+    }
   }
   const swiped = new Set(state.swipes.map((swipe) => swipe.account));
-  const onScreen = state.deck.find((account) => !swiped.has(account));
-  return { decided: state.swipes.length, total: state.deck.length, backSoFarLamports, onScreen };
+  return {
+    decided: state.swipes.length,
+    total: state.deck.length,
+    backSoFarLamports: queue.reduce((sum, item) => sum + item.backLamports, 0n),
+    onScreen: state.deck.find((account) => !swiped.has(account)),
+    queue,
+  };
 }
 
 // ---------------------------------------------------------------------------

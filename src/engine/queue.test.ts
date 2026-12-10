@@ -174,4 +174,57 @@ describe("the Queue and running totals", () => {
       onScreen: accountOf("Beta"),
     });
   });
+
+  it("removing a Scam, Dead or Dust holding adds what burning gets back: its rent less the burn fee", async () => {
+    const { view, confirmed } = await wallet({
+      Scam: { token: scamToken("Scam") },
+      Dead: { token: healthyToken("Dead", { pools: [] }) },
+      Dust: { token: healthyToken("Dust", { priceUsd: 0.000001 }), quote: quote("Dust", 50_000n) },
+    });
+
+    const state = play(view, [remove("Scam"), remove("Dead"), remove("Dust")]);
+
+    expect(confirmed.map((card) => card.category?.name)).toEqual(["scam", "dead", "dust"]);
+    expect(summariseQueue(state, confirmed).backSoFarLamports).toBe(3n * BURN_TOTAL);
+  });
+
+  it("a Remove swiped before the quote arrives is still queued, and is settled by the quote when it comes", async () => {
+    const { view, confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Beta: { token: healthyToken("Beta"), quote: quote("Beta", 20_000_000n) },
+    });
+    const state = play(view, [remove("Alpha")]);
+
+    const beforeQuote = summariseQueue(state, view.cards);
+    const afterQuote = summariseQueue(state, confirmed);
+
+    expect(view.cards[0].category).toEqual({ name: "sellable", provisional: true });
+    // Until the quote comes, Back so far counts only what burning would surely bring back.
+    expect(beforeQuote).toMatchObject({
+      decided: 1,
+      backSoFarLamports: BURN_TOTAL,
+      queue: [{ account: accountOf("Alpha"), action: "undecided" }],
+    });
+    expect(afterQuote).toMatchObject({
+      decided: 1,
+      backSoFarLamports: sellTotal(30_000_000n),
+      queue: [{ account: accountOf("Alpha"), action: "sell" }],
+    });
+  });
+
+  it("the queue lists each decision in swipe order, Keeps included", async () => {
+    const { view, confirmed } = await wallet({
+      Alpha: { token: healthyToken("Alpha"), quote: quote("Alpha", 30_000_000n) },
+      Scam: { token: scamToken("Scam") },
+      Beta: { token: healthyToken("Beta"), quote: quote("Beta", 20_000_000n) },
+    });
+
+    const state = play(view, [keep("Alpha"), remove("Scam"), remove("Beta"), undo, keep("Beta")]);
+
+    expect(summariseQueue(state, confirmed).queue.map(({ account, action }) => ({ account, action }))).toEqual([
+      { account: accountOf("Alpha"), action: "keep" },
+      { account: accountOf("Scam"), action: "burn-and-reclaim" },
+      { account: accountOf("Beta"), action: "keep" },
+    ]);
+  });
 });
