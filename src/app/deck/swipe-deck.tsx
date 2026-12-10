@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } f
 import {
   applyQueueEvent,
   removeOutcome,
+  settleRemoves,
   startQueue,
   summariseQueue,
   type Card,
@@ -19,6 +20,7 @@ import { KeepIcon, LockIcon, RemoveIcon, UndoIcon, WarningIcon } from "./icons";
 import { ChangeHowSheet, type HowChoice } from "./change-how-sheet";
 import { ConfirmRemoveDialog } from "./confirm-remove-dialog";
 import { JunkPileCard } from "./junk-pile-card";
+import { ReviewScreen } from "../review/review-screen";
 
 /** How long the "queued · Undo" toast stays. */
 const TOAST_MS = 4000;
@@ -27,6 +29,12 @@ const SWIPE_OFFSET = 110;
 const SWIPE_VELOCITY = 600;
 
 type Intent = "remove" | "keep";
+
+let toastCount = 0;
+/** A fresh id for each toast, so a new one restarts its timer. */
+function nextToastId(): number {
+  return ++toastCount;
+}
 interface Toast {
   id: number;
   text: string;
@@ -43,7 +51,10 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
   const onScreenIndex = onScreenAccount
     ? view.cards.findIndex((card) => card.account === onScreenAccount)
     : view.cards.length;
-  const { cards } = useConfirmedCards(view, { owner, quoter, onScreen: onScreenIndex });
+  const { cards: confirmedCards } = useConfirmedCards(view, { owner, quoter, onScreen: onScreenIndex });
+  // Removes settled for the review screen, by token account.
+  const [settled, setSettled] = useState<ReadonlyMap<string, Card>>(new Map());
+  const cards = confirmedCards.map((card) => (card.category?.provisional && settled.get(card.account)) || card);
   const summary = summariseQueue(queue, cards);
   const pile = summary.junkPileOnScreen ? view.junkPile : undefined;
   const top = pile ? undefined : cards[onScreenIndex];
@@ -53,6 +64,9 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
   const [toast, setToast] = useState<Toast | null>(null);
   const [changingHow, setChangingHow] = useState<Card | null>(null);
   const [confirming, setConfirming] = useState<Card | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [settling, setSettling] = useState(false);
+  const [settleFailed, setSettleFailed] = useState(false);
 
   useEffect(() => {
     if (!toast) return;
@@ -65,7 +79,7 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
       setDirection(intent === "remove" ? -1 : 1);
       dispatch({ type: intent === "remove" ? "remove-junk-pile" : "split-junk-pile" });
       const count = pile.accounts.length;
-      setToast({ id: Date.now(), text: intent === "remove" ? `${count} tokens queued to burn` : `Split into ${count} cards` });
+      setToast({ id: nextToastId(), text: intent === "remove" ? `${count} tokens queued to burn` : `Split into ${count} cards` });
       return;
     }
     if (!top || (intent === "remove" && top.keepOnly)) return;
@@ -76,7 +90,7 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
     }
     setDirection(intent === "remove" ? -1 : 1);
     dispatch({ type: intent, account: top.account });
-    setToast({ id: Date.now(), text: toastText(top, intent) });
+    setToast({ id: nextToastId(), text: toastText(top, intent) });
   }
 
   function changeHow(card: Card, action: HowChoice) {
@@ -84,7 +98,22 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
     setDirection(-1);
     dispatch({ type: "change-how", account: card.account, action });
     const symbol = displaySymbol(card);
-    setToast({ id: Date.now(), text: `${symbol} queued to ${action === "sell" ? "sell" : "burn"}` });
+    setToast({ id: nextToastId(), text: `${symbol} queued to ${action === "sell" ? "sell" : "burn"}` });
+  }
+
+  /** Opens the review screen, first settling any Remove swiped before its quote arrived. */
+  async function review() {
+    setReviewing(true);
+    setSettling(true);
+    setSettleFailed(false);
+    const result = await settleRemoves({ owner, state: queue, cards, quoter, solUsd: view.solUsd });
+    setSettled((current) => {
+      const next = new Map(current);
+      for (const card of result.cards) if (!card.category?.provisional) next.set(card.account, card);
+      return next;
+    });
+    setSettleFailed(result.failed.length > 0);
+    setSettling(false);
   }
 
   function undo() {
@@ -104,6 +133,21 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
   }
 
   const canUndo = queue.swipes.length > 0;
+  if (reviewing) {
+    return (
+      <ReviewScreen
+        view={view}
+        cards={cards}
+        queue={queue}
+        owner={owner}
+        settling={settling}
+        settleFailed={settleFailed}
+        onRetrySettle={() => void review()}
+        onChangeHow={(card, action) => dispatch({ type: "change-how", account: card.account, action })}
+        onBack={() => setReviewing(false)}
+      />
+    );
+  }
   return (
     <div className="flex flex-1 flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,26rem)_20rem] lg:items-start lg:justify-center lg:gap-10">
       <div className="flex flex-1 flex-col gap-4">
@@ -153,7 +197,7 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
                 <HoldingCard card={top} onChangeHow={top.keepOnly ? undefined : () => setChangingHow(top)} />
               </Swipeable>
             ) : (
-              <DoneCard key="done" summary={summary} solUsd={view.solUsd} />
+              <DoneCard key="done" summary={summary} solUsd={view.solUsd} onReview={() => void review()} />
             )}
           </AnimatePresence>
         </div>
@@ -188,10 +232,19 @@ export function SwipeDeck({ view, owner, quoter }: { view: CleanupView; owner: s
           </button>
         </div>
         <p className="text-center text-xs text-muted">Swipe left to remove, right to keep</p>
+        {(top || pile) && summary.decided > 0 && (
+          <button
+            type="button"
+            onClick={() => void review()}
+            className="min-h-11 self-center rounded-full px-4 text-sm font-semibold text-sky-300 hover:bg-white/5 lg:hidden"
+          >
+            Review what you have so far
+          </button>
+        )}
         <Attribution />
       </div>
 
-      <TotalsPanel view={view} cards={cards} summary={summary} />
+      <TotalsPanel view={view} cards={cards} summary={summary} onReview={() => void review()} />
 
       <AnimatePresence>
         {changingHow && (
@@ -437,7 +490,7 @@ function Progress({ summary, solUsd }: { summary: QueueSummary; solUsd: number }
   );
 }
 
-function DoneCard({ summary, solUsd }: { summary: QueueSummary; solUsd: number }) {
+function DoneCard({ summary, solUsd, onReview }: { summary: QueueSummary; solUsd: number; onReview: () => void }) {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
@@ -450,12 +503,29 @@ function DoneCard({ summary, solUsd }: { summary: QueueSummary; solUsd: number }
         You&apos;d get back about <span className="text-foreground tabular-nums">+{formatSol(summary.backSoFarLamports)} SOL</span>{" "}
         ({formatUsd(lamportsToUsd(summary.backSoFarLamports, solUsd))}). Nothing has happened in your wallet yet.
       </p>
+      <button
+        type="button"
+        onClick={onReview}
+        className="mt-2 min-h-12 rounded-full bg-sky-400 px-6 font-heading font-semibold text-background transition hover:bg-sky-300"
+      >
+        Review and approve
+      </button>
     </motion.div>
   );
 }
 
 /** The running totals: beside the stack on desktop, hidden on phones (the header carries the essentials). */
-function TotalsPanel({ view, cards, summary }: { view: CleanupView; cards: Card[]; summary: QueueSummary }) {
+function TotalsPanel({
+  view,
+  cards,
+  summary,
+  onReview,
+}: {
+  view: CleanupView;
+  cards: Card[];
+  summary: QueueSummary;
+  onReview: () => void;
+}) {
   const count = (action: string) => summary.queue.filter((item) => item.action === action);
   const sum = (items: QueueSummary["queue"]) => items.reduce((total, item) => total + item.backLamports, 0n);
   const sells = count("sell");
@@ -482,6 +552,15 @@ function TotalsPanel({ view, cards, summary }: { view: CleanupView; cards: Card[
       <p className="border-t border-white/10 pt-3 text-xs text-muted">
         Nothing happens in your wallet until you approve the whole queue at the end.
       </p>
+      {summary.decided > 0 && (
+        <button
+          type="button"
+          onClick={onReview}
+          className="min-h-11 rounded-full border border-sky-400/60 px-4 text-sm font-semibold text-sky-300 hover:bg-sky-400/10"
+        >
+          Review
+        </button>
+      )}
     </aside>
   );
 }

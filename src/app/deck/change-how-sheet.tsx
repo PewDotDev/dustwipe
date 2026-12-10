@@ -24,17 +24,20 @@ const OPTION_TEXT: Record<HowChoice, { label: string; detail: string; tone: stri
 /**
  * The change-how bottom sheet: Sell and Burn & reclaim with their full totals (rent included),
  * the better one marked Recommended. Choosing one queues it. Sell never appears for Scam.
+ * With `onKeep` (from the review screen) it also offers taking the holding out of the queue.
  */
 export function ChangeHowSheet({
   card,
   solUsd,
   onChoose,
   onClose,
+  onKeep,
 }: {
   card: Card;
   solUsd: number;
   onChoose: (action: HowChoice) => void;
   onClose: () => void;
+  onKeep?: () => void;
 }) {
   const options = removeOptions(card);
   const symbol = displaySymbol(card);
@@ -92,6 +95,16 @@ export function ChangeHowSheet({
         )}
         {card.category?.name !== "scam" && !options.some((option) => option.action === "sell") && (
           <p className="text-sm text-muted">Nobody would buy this token, so it can only be burned.</p>
+        )}
+        {onKeep && (
+          <button
+            type="button"
+            onClick={onKeep}
+            className="flex min-h-11 w-full flex-col gap-1 rounded-2xl border border-zinc-500/50 bg-background/40 p-4 text-left transition hover:bg-white/5"
+          >
+            <span className="font-heading text-base font-semibold text-zinc-200">Keep it</span>
+            <span className="text-xs text-muted">Take it out of the queue and leave it in your wallet.</span>
+          </button>
         )}
         <button
           type="button"
