@@ -246,7 +246,10 @@ function finalVerdict(sale: SaleComparison): Verdict {
       reason: `Someone will buy this from you for about ${usd} right now.`,
     };
   }
-  throw new Error("not built yet");
+  return {
+    category: { name: "dust", provisional: false },
+    reason: "Selling it would cost more in fees than it brings in. Burning it gets you more back.",
+  };
 }
 
 /** Estimated fees of one sell transaction: the base fee plus the capped priority fee. */

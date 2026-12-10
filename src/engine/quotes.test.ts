@@ -106,4 +106,22 @@ describe("final categories from a Jupiter quote", () => {
       reason: "Someone will buy this from you for about $4.50 right now.",
     });
   });
+
+  it("a holding that would return less than selling costs is Dust, and both totals include its real rent", async () => {
+    // Selling returns 50,000 lamports, but the sell transaction costs 5,000 + up to 100,000 lamports in fees.
+    // This account holds 2,074,080 lamports of rent, not the usual 2,039,280.
+    const card = await confirmed("DustMint", {
+      token: healthyToken("DustMint"),
+      account: { rentLamports: "2074080" },
+      quote: quote("DustMint", "50000"),
+    });
+
+    expect(card.category).toEqual({ name: "dust", provisional: false });
+    expect(card.sale).toMatchObject({
+      sellTotalLamports: 50_000n - 105_000n + 2_074_080n,
+      burnTotalLamports: 2_074_080n - 13_125n,
+      recommended: "burn-and-reclaim",
+    });
+    expect(card.reason).toBe("Selling it would cost more in fees than it brings in. Burning it gets you more back.");
+  });
 });
