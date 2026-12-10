@@ -4,13 +4,12 @@
  *   1. wallet + market data -> cards      (buildCards)
  *   2. swipe / undo / change-how events -> the Queue  (startQueue, applyQueueEvent)
  *   review: the Queue as rows and totals               (settleRemoves, reviewQueue, reviewTotals)
- *   3. reviewed Queue -> unsigned, labelled transactions (buildTransactions; mocked for now)
+ *   3. reviewed Queue -> unsigned, packed, labelled transactions (buildTransactions)
  *
  * It reads the outside world only through the ports in ./ports.
  */
 import type {
   Address,
-  InstructionData,
   MarketData,
   Pool,
   SellQuote,
@@ -23,6 +22,7 @@ import type {
   WalletReader,
 } from "./ports";
 
+import type { TransactionPlan } from "./transactions";
 import { CATEGORY_RULES, IMITATION_TARGETS, LINK_DOMAINS, PROTECTED_MINTS, SCAM_WORDS } from "./config";
 
 export type * from "./ports";
@@ -39,8 +39,9 @@ export interface Card {
   imageUrl?: string;
   /** Balance in whole tokens, as an exact decimal string. */
   balance: string;
-  /** Balance in base units: the amount a Sell swaps. */
+  /** Balance in base units: the amount a Sell swaps or a burn destroys. */
   amount: bigint;
+  decimals: number;
   program: TokenProgram;
   /** Token-2022 rules that change how this holding can be removed. */
   extensions: TokenExtensions;
@@ -112,6 +113,8 @@ export interface EmptyAccount {
   account: Address;
   mint: Address;
   program: TokenProgram;
+  /** Token-2022 rules on the account (a withheld transfer fee is moved to the mint before closing). */
+  extensions: TokenExtensions;
   /** The account's actual lamport balance, returned when it is closed. */
   rentLamports: bigint;
 }
@@ -160,6 +163,7 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
         account: account.address,
         mint: account.mint,
         program: account.program,
+        extensions: account.extensions,
         rentLamports: account.rentLamports,
       });
       continue;
@@ -205,6 +209,7 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
         imageUrl: info?.imageUrl,
         balance: formatUnits(account.amount, account.decimals),
         amount: account.amount,
+        decimals: account.decimals,
         program: account.program,
         extensions: account.extensions,
         rentLamports: account.rentLamports,
@@ -874,51 +879,6 @@ export function reviewTotals(review: Review, plan: TransactionPlan, solUsd: numb
 }
 
 // ---------------------------------------------------------------------------
-// Stage 3: the reviewed Queue -> unsigned, packed, labelled transactions
+// Stage 3: the reviewed Queue -> unsigned, packed, labelled transactions (./transactions)
 
-export interface PlannedTransaction {
-  /** Human-readable label, e.g. "Sell BONK" or "Burn & reclaim 12 tokens". */
-  label: string;
-  instructions: InstructionData[];
-  addressLookupTableAddresses: Address[];
-  /** Expected network fee for this transaction (base fee + priority fee), in lamports. */
-  feeLamports: bigint;
-}
-
-export interface TransactionPlan {
-  transactions: PlannedTransaction[];
-}
-
-/**
- * The transactions that carry out a review. MOCKED until the transaction tickets land: it packs
- * the way the fee estimates assume (one Sell per transaction; Burn & reclaim and Close packed
- * `burnsPerTransactionEstimate` to a transaction), with no instructions yet. Removes still
- * waiting for their quote are left out until they are settled.
- */
-export function buildTransactions(owner: Address, review: Review): TransactionPlan {
-  void owner;
-  const feeLamports = sellFeeLamports();
-  const transactions: PlannedTransaction[] = review.sell.items.map(({ card }) => ({
-    label: `Sell ${card.symbol}`,
-    instructions: [],
-    addressLookupTableAddresses: [],
-    feeLamports,
-  }));
-  const burns = review.burnAndReclaim.items.map(() => "burn" as const);
-  const closes = review.close.accounts.map(() => "close" as const);
-  const batch = Number(CATEGORY_RULES.burnsPerTransactionEstimate);
-  const pairs = [...burns, ...closes];
-  for (let start = 0; start < pairs.length; start += batch) {
-    const chunk = pairs.slice(start, start + batch);
-    const burned = chunk.filter((kind) => kind === "burn").length;
-    const closed = chunk.length - burned;
-    const label = [
-      burned && `Burn & reclaim ${burned} ${burned === 1 ? "token" : "tokens"}`,
-      closed && `Close ${closed} empty ${closed === 1 ? "account" : "accounts"}`,
-    ]
-      .filter(Boolean)
-      .join(", ");
-    transactions.push({ label, instructions: [], addressLookupTableAddresses: [], feeLamports });
-  }
-  return { transactions };
-}
+export * from "./transactions";

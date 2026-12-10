@@ -9,8 +9,9 @@ import {
   startQueue,
   type CleanupView,
   type QueueEvent,
+  buildTransactions,
+  type PriorityFees,
   type SwapQuoter,
-  type TransactionPlan,
 } from "./index";
 import {
   createFixtureAdapters,
@@ -151,17 +152,8 @@ describe("the review screen's rows", () => {
   });
 });
 
-/** A transaction plan as stage 3 hands it to the review screen: here just labels and fees. */
-function plan(...feesLamports: bigint[]): TransactionPlan {
-  return {
-    transactions: feesLamports.map((feeLamports, i) => ({
-      label: `Transaction ${i + 1}`,
-      instructions: [],
-      addressLookupTableAddresses: [],
-      feeLamports,
-    })),
-  };
-}
+/** No recent priority fees: every Burn & reclaim and Close transaction costs just the base fee. */
+const quietFees: PriorityFees = { getRecentPrioritizationFees: async () => [] };
 
 describe("what the user gets back", () => {
   it("is every row's total less the plan's network fees, in SOL and US dollars, approved as N transactions", async () => {
@@ -174,17 +166,20 @@ describe("what the user gets back", () => {
       { solUsd: 200 },
     );
     const review = reviewQueue(play(view, [remove("Alpha"), remove("Scam")]), view, confirmed);
+    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees });
 
-    const totals = reviewTotals(review, plan(105_000n, 25_000n), view.solUsd);
+    const totals = reviewTotals(review, plan, view.solUsd);
 
-    // 30,000,000 sold + 3 × 2,039,280 rent − 130,000 fees = 35,987,840 lamports.
+    // The sale is its own transaction (5,000 base + the 100,000 priority cap until sells are built);
+    // the burn and the close share one at the 5,000 base fee.
+    // 30,000,000 sold + 3 × 2,039,280 rent − 110,000 fees = 36,007,840 lamports.
     expect(totals).toMatchObject({
-      networkFeesLamports: 130_000n,
-      youGetBackLamports: 35_987_840n,
+      networkFeesLamports: 110_000n,
+      youGetBackLamports: 36_007_840n,
       transactions: 2,
       canApprove: true,
     });
-    expect(totals.youGetBackUsd).toBeCloseTo(7.197568, 6);
+    expect(totals.youGetBackUsd).toBeCloseTo(7.201568, 6);
   });
 });
 
@@ -197,7 +192,8 @@ describe("Removes swiped before their quote arrived", () => {
 
     expect(accounts(review.unsettled)).toEqual([accountOf("Alpha")]);
     expect(review.sell.items).toEqual([]);
-    expect(reviewTotals(review, plan(), view.solUsd).canApprove).toBe(false);
+    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees });
+    expect(reviewTotals(review, plan, view.solUsd).canApprove).toBe(false);
   });
 
   it("are settled to Sell or Burn & reclaim by their quote", async () => {
@@ -253,7 +249,8 @@ describe("Removes swiped before their quote arrived", () => {
 
     expect(failed).toEqual([accountOf("Alpha")]);
     expect(accounts(review.unsettled)).toEqual([accountOf("Alpha")]);
-    expect(reviewTotals(review, plan(105_000n), view.solUsd).canApprove).toBe(false);
+    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees });
+    expect(reviewTotals(review, plan, view.solUsd).canApprove).toBe(false);
   });
 });
 

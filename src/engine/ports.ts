@@ -1,5 +1,5 @@
 /**
- * The three ports through which the cleanup engine reads the outside world.
+ * The ports through which the cleanup engine reads the outside world.
  * Real adapters (RPC, Coingecko, Jupiter) and fixture adapters (demo mode, tests)
  * both implement these. The engine never imports an adapter.
  */
@@ -157,4 +157,12 @@ export interface SwapQuoter {
    * Throws when Jupiter can't answer right now (rate limit, outage): that is never "no route".
    */
   quoteSellAll(request: { owner: Address; mint: Address; amount: bigint }): Promise<SellQuote | null>;
+}
+
+export interface PriorityFees {
+  /**
+   * Recent prioritization fees (`getRecentPrioritizationFees`) for transactions that write
+   * any of these accounts: one value per recent slot, in micro-lamports per compute unit.
+   */
+  getRecentPrioritizationFees(writableAccounts: Address[]): Promise<number[]>;
 }

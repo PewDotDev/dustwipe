@@ -90,6 +90,8 @@ export const CATEGORY_RULES = {
   keepAboveUsd: 50,
   /** The Junk pile is shown only when it would hold at least this many holdings. */
   junkPileMinimum: 3,
+  /** The priority fee offered is this percentile of recent fees for the accounts a transaction writes. */
+  priorityFeePercentile: 75,
   /** Priority fee cap per transaction, in lamports (0.0001 SOL). */
   priorityFeeCapLamports: 100_000n,
   /** Base network fee per signature, in lamports. */
@@ -101,4 +103,18 @@ export const CATEGORY_RULES = {
   burnsPerTransactionEstimate: 8n,
   /** A price impact at or above this fraction is mentioned in the reason line (never changes the Action). */
   priceImpactNoteFrom: 0.05,
+} as const;
+
+/**
+ * Compute units allowed per instruction in a Burn & reclaim or Close transaction: generous
+ * upper bounds (Token burns and closes use a few hundred units since p-token; Token-2022 a
+ * few thousand). They set the compute unit limit, and so the priority fee.
+ */
+export const COMPUTE_UNITS = {
+  /** The two compute-budget instructions. */
+  budget: 300,
+  /** Each Token program instruction. */
+  token: 5_000,
+  /** Each Token-2022 instruction (burn, close, or moving withheld fees). */
+  token2022: 12_000,
 } as const;

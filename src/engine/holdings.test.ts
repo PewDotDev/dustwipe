@@ -102,7 +102,7 @@ describe("reading holdings: what gets a card", () => {
 
     expect(view.cards.map((card) => card.account)).toEqual(["JunkAccount"]);
     expect(view.protectedTokens).toEqual([]);
-    expect(view.emptyAccounts).toEqual([
+    expect(view.emptyAccounts).toMatchObject([
       { account: "EmptyJunk", mint: "EmptyJunkMint", program: "token", rentLamports: 2039280n },
       { account: "EmptyToken2022", mint: "EmptyT22Mint", program: "token-2022", rentLamports: 2074080n },
       {
