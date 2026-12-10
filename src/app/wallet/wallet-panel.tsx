@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { buildCards, type CleanupView } from "@/engine";
 import { createRpcWalletReader } from "@/adapters/rpc/wallet-reader";
-import { createNoMarketData } from "@/adapters/no-market";
+import { createMarketApi } from "@/adapters/market-api";
 import { HoldingCard, shortAddress } from "../holding-card";
 import { RPC_URL } from "../rpc";
+import { Attribution } from "../attribution";
 import { ConnectWallet, useMounted } from "./connect-wallet";
 
 /** Connect options until a wallet is connected, then that wallet's holdings. */
@@ -40,7 +41,7 @@ function WalletHoldings({ owner }: { owner: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    buildCards({ owner, wallet: createRpcWalletReader(RPC_URL), market: createNoMarketData() }).then(
+    buildCards({ owner, wallet: createRpcWalletReader(RPC_URL), market: createMarketApi() }).then(
       (view) => !cancelled && setReading({ status: "done", view }),
       (error: unknown) =>
         !cancelled &&
@@ -88,6 +89,7 @@ function WalletHoldings({ owner }: { owner: string }) {
           ))}
         </ul>
       )}
+      <Attribution />
     </section>
   );
 }
