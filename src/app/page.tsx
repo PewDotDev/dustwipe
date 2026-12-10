@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { buildCards, type Card } from "@/engine";
+import { buildCards } from "@/engine";
 import { DEMO_OWNER, createDemoAdapters } from "@/adapters/fixture";
+import { HoldingCard } from "./holding-card";
+import { WalletPanel } from "./wallet/wallet-panel";
 
 export default function Home(props: PageProps<"/">) {
   return (
@@ -20,13 +22,16 @@ async function Holdings({ searchParams }: { searchParams: PageProps<"/">["search
   const { demo } = await searchParams;
   if (demo !== "1") {
     return (
-      <p className="text-muted">
-        Wallet connection is coming soon. Try the{" "}
-        <Link href="/?demo=1" className="text-foreground underline underline-offset-4">
-          demo wallet
-        </Link>
-        .
-      </p>
+      <div className="flex flex-col gap-6">
+        <WalletPanel />
+        <p className="text-sm text-muted">
+          No wallet? Try the{" "}
+          <Link href="/?demo=1" className="text-foreground underline underline-offset-4">
+            demo wallet
+          </Link>
+          .
+        </p>
+      </div>
     );
   }
 
@@ -44,18 +49,6 @@ async function Holdings({ searchParams }: { searchParams: PageProps<"/">["search
         ))}
       </ul>
     </section>
-  );
-}
-
-function HoldingCard({ card }: { card: Card }) {
-  return (
-    <li className="rounded-2xl bg-surface p-4">
-      <h2 className="truncate text-lg font-semibold">{card.symbol}</h2>
-      <p className="truncate text-sm text-muted">{card.name}</p>
-      <p className="mt-2 tabular-nums">
-        {card.balance} {card.symbol}
-      </p>
-    </li>
   );
 }
 
