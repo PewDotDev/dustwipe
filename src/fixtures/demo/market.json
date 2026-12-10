@@ -1,0 +1,47 @@
+{
+  "solUsd": 140,
+  "tokens": {
+    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": {
+      "info": {
+        "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+        "name": "Bonk",
+        "symbol": "Bonk",
+        "gtScore": 90,
+        "isHoneypot": "no",
+        "freezeAuthority": false,
+        "mintAuthority": false
+      },
+      "priceUsd": 0.00002,
+      "pools": [{ "address": "DemoBonkPool1111111111111111111111111111111", "name": "Bonk / SOL", "liquidityUsd": 2500000 }],
+      "trades": [{ "at": "2026-12-01T12:00:00Z", "volumeUsd": 120 }]
+    },
+    "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": {
+      "info": {
+        "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+        "name": "dogwifhat",
+        "symbol": "$WIF",
+        "gtScore": 92,
+        "isHoneypot": "no",
+        "freezeAuthority": false,
+        "mintAuthority": false
+      },
+      "priceUsd": 1.1,
+      "pools": [{ "address": "DemoWifPool11111111111111111111111111111111", "name": "$WIF / SOL", "liquidityUsd": 9000000 }],
+      "trades": [{ "at": "2026-12-01T12:00:00Z", "volumeUsd": 300 }]
+    },
+    "DuStWiPeScAmAirDrop1111111111111111111111111": {
+      "info": {
+        "mint": "DuStWiPeScAmAirDrop1111111111111111111111111",
+        "name": "Free USDC Airdrop visit claim-usdc.example",
+        "symbol": "USDC",
+        "gtScore": 4,
+        "isHoneypot": "yes",
+        "freezeAuthority": true,
+        "mintAuthority": true
+      },
+      "priceUsd": 1,
+      "pools": [],
+      "trades": []
+    }
+  }
+}

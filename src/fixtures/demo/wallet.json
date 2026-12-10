@@ -1,0 +1,38 @@
+{
+  "owner": "DemoWa11et1111111111111111111111111111111111",
+  "tokenAccounts": [
+    {
+      "address": "DemoBonkAccount11111111111111111111111111111",
+      "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "amount": "125000050000",
+      "decimals": 5,
+      "program": "token",
+      "rentLamports": "2039280",
+      "frozen": false,
+      "extensions": {},
+      "nft": {}
+    },
+    {
+      "address": "DemoWifAccount111111111111111111111111111111",
+      "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      "amount": "42000",
+      "decimals": 6,
+      "program": "token",
+      "rentLamports": "2039280",
+      "frozen": false,
+      "extensions": {},
+      "nft": {}
+    },
+    {
+      "address": "DemoScamAccount11111111111111111111111111111",
+      "mint": "DuStWiPeScAmAirDrop1111111111111111111111111",
+      "amount": "5000000000",
+      "decimals": 6,
+      "program": "token",
+      "rentLamports": "2039280",
+      "frozen": false,
+      "extensions": {},
+      "nft": {}
+    }
+  ]
+}

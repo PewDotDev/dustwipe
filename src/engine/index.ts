@@ -1,0 +1,110 @@
+/**
+ * Dustwipe's cleanup engine: framework-free domain logic behind three stages.
+ *
+ *   1. wallet + market data -> cards      (buildCards)
+ *   2. swipe / undo / change-how events -> the Queue  (startQueue, applyQueueEvent)
+ *   3. Queue -> unsigned, labelled transactions        (buildTransactions)
+ *
+ * It reads the outside world only through the ports in ./ports.
+ */
+import type { Address, InstructionData, MarketData, SwapQuoter, WalletReader } from "./ports";
+
+export type * from "./ports";
+
+// ---------------------------------------------------------------------------
+// Stage 1: wallet + market data -> cards
+
+export interface Card {
+  mint: Address;
+  /** The holding's token account. */
+  account: Address;
+  name: string;
+  symbol: string;
+  imageUrl?: string;
+  /** Balance in whole tokens, as an exact decimal string. */
+  balance: string;
+}
+
+export interface CleanupView {
+  cards: Card[];
+}
+
+export interface BuildCardsInput {
+  owner: Address;
+  wallet: WalletReader;
+  market: MarketData;
+  quoter?: SwapQuoter;
+}
+
+export async function buildCards({ owner, wallet, market }: BuildCardsInput): Promise<CleanupView> {
+  const accounts = await wallet.getTokenAccounts(owner);
+  const cards = await Promise.all(
+    accounts.map(async (account): Promise<Card> => {
+      const info = await market.getTokenInfo(account.mint);
+      return {
+        mint: account.mint,
+        account: account.address,
+        name: info?.name ?? account.mint,
+        symbol: info?.symbol ?? account.mint,
+        imageUrl: info?.imageUrl,
+        balance: formatUnits(account.amount, account.decimals),
+      };
+    }),
+  );
+  return { cards };
+}
+
+function formatUnits(amount: bigint, decimals: number): string {
+  const digits = amount.toString().padStart(decimals + 1, "0");
+  const whole = digits.slice(0, digits.length - decimals);
+  const fraction = digits.slice(digits.length - decimals).replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole;
+}
+
+// ---------------------------------------------------------------------------
+// Stage 2: swipe / undo / change-how events -> the Queue (not built yet)
+
+export type QueueEvent =
+  | { type: "remove"; mint: Address }
+  | { type: "keep"; mint: Address }
+  | { type: "undo" }
+  | { type: "change-how"; mint: Address; action: "sell" | "burn-and-reclaim" | "keep" };
+
+export interface QueueState {
+  /** "X of N": cards decided so far. */
+  decided: number;
+  total: number;
+  /** "Back so far", in lamports. */
+  backSoFarLamports: bigint;
+}
+
+export function startQueue(view: CleanupView): QueueState {
+  void view;
+  throw new Error("Queue stage is not built yet");
+}
+
+export function applyQueueEvent(state: QueueState, event: QueueEvent): QueueState {
+  void state;
+  void event;
+  throw new Error("Queue stage is not built yet");
+}
+
+// ---------------------------------------------------------------------------
+// Stage 3: Queue -> unsigned, packed, labelled transactions (not built yet)
+
+export interface PlannedTransaction {
+  /** Human-readable label, e.g. "Sell BONK" or "Burn & reclaim 12 tokens". */
+  label: string;
+  instructions: InstructionData[];
+  addressLookupTableAddresses: Address[];
+}
+
+export interface TransactionPlan {
+  transactions: PlannedTransaction[];
+}
+
+export function buildTransactions(owner: Address, queue: QueueState): TransactionPlan {
+  void owner;
+  void queue;
+  throw new Error("Transaction stage is not built yet");
+}
