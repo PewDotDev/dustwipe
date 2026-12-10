@@ -367,12 +367,12 @@ function judge(
  * fees than it returns, Sellable otherwise.
  */
 function provisional(marketValueUsd: number, solUsd: number): Verdict {
-  const sellFeeLamports = CATEGORY_RULES.baseFeeLamports + CATEGORY_RULES.priorityFeeCapLamports;
-  const sellFeeUsd = (Number(sellFeeLamports) / LAMPORTS_PER_SOL) * solUsd;
+  // Rent comes back either way, so selling wins when the value beats the extra fees of selling.
+  const extraSellFeeUsd = lamportsToUsd(sellFeeLamports() - burnFeeLamports(), solUsd);
   const name: CategoryName =
     marketValueUsd > CATEGORY_RULES.keepAboveUsd
       ? "worth-keeping"
-      : marketValueUsd > sellFeeUsd
+      : marketValueUsd > extraSellFeeUsd
         ? "sellable"
         : "dust";
   const worth = marketValueUsd < 0.01 ? "less than $0.01" : `about ${formatUsd(marketValueUsd)}`;
