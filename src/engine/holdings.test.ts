@@ -142,4 +142,23 @@ describe("reading holdings: what gets a card", () => {
       { account: "BiggerToken2022Account", rentLamports: 2157600n },
     ]);
   });
+
+  it("marks a Token-2022 holding whose rules block closing Keep only", async () => {
+    const view = await readWallet(
+      holding({
+        address: "PausedToken2022",
+        program: "token-2022",
+        extensions: { closeBlockers: ["pausable"] },
+      }),
+      holding({ address: "JunkAccount" }),
+    );
+
+    expect(view.cards.map(({ account, keepOnly }) => ({ account, keepOnly }))).toEqual([
+      {
+        account: "PausedToken2022",
+        keepOnly: { reason: "token-rules", message: "This token's rules prevent closing its account" },
+      },
+      { account: "JunkAccount", keepOnly: undefined },
+    ]);
+  });
 });

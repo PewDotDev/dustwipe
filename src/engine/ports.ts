@@ -13,8 +13,16 @@ export type TokenProgram = "token" | "token-2022";
 export interface TokenExtensions {
   /** Transfer fee extension; `withheldAmount` is the fee withheld in this account (base units). */
   transferFee?: { withheldAmount: bigint };
+  /** Transfers call a hook program; such holdings cannot be sold. */
   transferHook?: boolean;
+  /** Cannot be sold, but can still be burned and closed. */
   nonTransferable?: boolean;
+  /**
+   * Extensions on the account or its mint that would make burning or closing fail
+   * (e.g. a paused mint, confidential balances, or an extension Dustwipe doesn't know).
+   * A withheld transfer fee is not a blocker: it is moved to the mint first.
+   */
+  closeBlockers?: string[];
 }
 
 /** One token account owned by the wallet, as read from the chain. */

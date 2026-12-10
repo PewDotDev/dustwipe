@@ -40,7 +40,7 @@ export interface Card {
 }
 
 export interface KeepOnly {
-  reason: "frozen";
+  reason: "frozen" | "token-rules";
   message: string;
 }
 
@@ -123,8 +123,11 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
 const FROZEN_MESSAGE =
   "The token's creator froze this in your wallet. Nothing can remove it, but it can't harm you.";
 
+const TOKEN_RULES_MESSAGE = "This token's rules prevent closing its account";
+
 function keepOnly(account: TokenAccount): KeepOnly | undefined {
   if (account.frozen) return { reason: "frozen", message: FROZEN_MESSAGE };
+  if (account.extensions.closeBlockers?.length) return { reason: "token-rules", message: TOKEN_RULES_MESSAGE };
   return undefined;
 }
 
