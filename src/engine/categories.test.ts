@@ -123,4 +123,27 @@ describe("Scam rules", () => {
       { name: "scam", reason: "It says you can claim a prize. That's a common trick to empty wallets." },
     ]);
   });
+
+  it("a token its creator can freeze that nobody can trade is Scam", async () => {
+    expect(await verdict("FreezeNoPoolMint", withInfo("FreezeNoPoolMint", { freezeAuthority: true }, { pools: [] }))).toEqual({
+      category: { name: "scam", provisional: false },
+      reason: "Its creator can freeze it in your wallet, and nobody trades it. That's typical of scam airdrops.",
+    });
+  });
+
+  it("a token its creator can freeze with a very poor trust score is Scam", async () => {
+    expect(await verdict("FreezeLowScoreMint", withInfo("FreezeLowScoreMint", { freezeAuthority: true, gtScore: 19.9 }))).toEqual({
+      category: { name: "scam", provisional: false },
+      reason: "Its creator can freeze it in your wallet, and it shows many warning signs. That's typical of scam airdrops.",
+    });
+  });
+
+  it("freezing power alone never makes a token Scam", async () => {
+    const cards = await cardsFor({
+      FreezeOnlyMint: withInfo("FreezeOnlyMint", { freezeAuthority: true, gtScore: 20 }),
+      LowScoreOnlyMint: withInfo("LowScoreOnlyMint", { freezeAuthority: false, gtScore: 3 }),
+    });
+
+    expect(cards.map((card) => card.category?.name)).not.toContain("scam");
+  });
 });

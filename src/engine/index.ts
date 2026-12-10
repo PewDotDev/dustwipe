@@ -11,15 +11,17 @@ import type {
   Address,
   InstructionData,
   MarketData,
+  Pool,
   SwapQuoter,
   TokenAccount,
   TokenExtensions,
   TokenInfo,
+  TokenPrice,
   TokenProgram,
   WalletReader,
 } from "./ports";
 
-import { IMITATION_TARGETS, LINK_DOMAINS, PROTECTED_MINTS, SCAM_WORDS } from "./config";
+import { CATEGORY_RULES, IMITATION_TARGETS, LINK_DOMAINS, PROTECTED_MINTS, SCAM_WORDS } from "./config";
 
 export type * from "./ports";
 
@@ -121,11 +123,15 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
     cardHoldings.push(account);
   }
 
+  const mints = [...new Set(cardHoldings.map((account) => account.mint))];
+  const [prices, topPools] = await Promise.all([market.getTokenPrices(mints), market.getTopPools(mints)]);
+
   const cards = await Promise.all(
     cardHoldings.map(async (account): Promise<Card> => {
       const info = await market.getTokenInfo(account.mint);
+      const facts: MarketFacts = { info, price: prices[account.mint] ?? null, topPool: topPools[account.mint] ?? null };
       const holdingKeepOnly = keepOnly(account);
-      const verdict = holdingKeepOnly ? { reason: holdingKeepOnly.message } : judge(info);
+      const verdict = holdingKeepOnly ? { reason: holdingKeepOnly.message } : judge(facts);
       return {
         mint: account.mint,
         account: account.address,
@@ -149,8 +155,15 @@ interface Verdict {
   reason: string;
 }
 
+/** What GeckoTerminal knows about a holding's token. */
+interface MarketFacts {
+  info: TokenInfo | null;
+  price: TokenPrice | null;
+  topPool: Pool | null;
+}
+
 /** Decides a holding's Category, in the order Scam, Dead, then a Provisional one from market data. */
-function judge(info: TokenInfo | null): Verdict {
+function judge({ info, topPool }: MarketFacts): Verdict {
   if (info?.isHoneypot === true || info?.isHoneypot === "yes") {
     return scam("This token is built so nobody can ever sell it. It's a trap.");
   }
@@ -161,6 +174,16 @@ function judge(info: TokenInfo | null): Verdict {
   }
   if (info && [info.name, info.symbol].some(hasScamWord)) {
     return scam("It says you can claim a prize. That's a common trick to empty wallets.");
+  }
+  if (info?.freezeAuthority) {
+    if (!topPool) {
+      return scam("Its creator can freeze it in your wallet, and nobody trades it. That's typical of scam airdrops.");
+    }
+    if (info.gtScore !== undefined && info.gtScore < CATEGORY_RULES.scamGtScoreBelow) {
+      return scam(
+        "Its creator can freeze it in your wallet, and it shows many warning signs. That's typical of scam airdrops.",
+      );
+    }
   }
   return { category: { name: "dust", provisional: true }, reason: "Checking sale price…" };
 }

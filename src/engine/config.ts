@@ -77,3 +77,21 @@ export const LINK_DOMAINS: readonly string[] = [
   "com", "net", "org", "io", "xyz", "app", "fun", "site", "online", "live", "top", "me", "co", "cc", "gg",
   "ai", "so", "vip", "pro", "info", "link", "click", "lol", "finance", "claims", "gift", "win", "example",
 ];
+
+/** Cut-offs for the Category rules, the Junk pile and fees. */
+export const CATEGORY_RULES = {
+  /** Freeze authority on AND a GeckoTerminal trust score below this makes a token Scam. */
+  scamGtScoreBelow: 20,
+  /** Top-pool liquidity below this (USD) makes a token Dead. */
+  deadLiquidityBelowUsd: 500,
+  /** No trade for this many days makes a token Dead. */
+  deadNoTradeDays: 30,
+  /** Real sale value above this (USD) makes a holding Worth keeping. */
+  keepAboveUsd: 50,
+  /** The Junk pile is shown only when it would hold at least this many holdings. */
+  junkPileMinimum: 3,
+  /** Priority fee cap per transaction, in lamports (0.0001 SOL). */
+  priorityFeeCapLamports: 100_000n,
+  /** Base network fee per signature, in lamports. */
+  baseFeeLamports: 5_000n,
+} as const;
