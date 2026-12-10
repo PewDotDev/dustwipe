@@ -1,6 +1,7 @@
 /**
  * Sell quotes for the browser: implements the SwapQuoter port by calling Dustwipe's own
- * /api/jupiter/sell-quote route. Waits and retries when Jupiter is rate limiting.
+ * /api/jupiter/sell-quote route. Waits and retries when Jupiter is rate limiting. A fresh quote
+ * (for a transaction about to be signed) skips the route's cache.
  */
 import type { SwapQuoter } from "@/engine";
 import { quoteFromJson, type SellQuoteJson } from "@/adapters/jupiter/wire";
@@ -12,8 +13,8 @@ export class QuoteUnavailableError extends Error {}
 
 export function createSwapApi(baseUrl = ""): SwapQuoter {
   return {
-    async quoteSellAll({ owner, mint, amount }) {
-      const query = new URLSearchParams({ owner, mint, amount: amount.toString() });
+    async quoteSellAll({ owner, mint, amount, fresh }) {
+      const query = new URLSearchParams({ owner, mint, amount: amount.toString(), ...(fresh && { fresh: "1" }) });
       for (let attempt = 1; ; attempt++) {
         const response = await fetch(`${baseUrl}/api/jupiter/sell-quote?${query}`);
         if (response.ok) {

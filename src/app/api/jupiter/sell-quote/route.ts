@@ -1,10 +1,13 @@
 import { connection, type NextRequest } from "next/server";
-import { RATE_LIMITED, getSellQuote } from "@/adapters/jupiter/server";
+import { RATE_LIMITED, getFreshSellQuote, getSellQuote } from "@/adapters/jupiter/server";
 import { isMint } from "../../coingecko/respond";
 
 const MAX_U64 = 2n ** 64n - 1n;
 
-/** GET ?owner=&mint=&amount= → { quote } (null when nobody will buy it), 503 + Retry-After when rate limited. */
+/**
+ * GET ?owner=&mint=&amount=[&fresh=1] → { quote } (null when nobody will buy it), 503 + Retry-After
+ * when rate limited. `fresh=1` skips the cache, for a Sell about to be signed.
+ */
 export async function GET(request: NextRequest) {
   await connection();
   const params = request.nextUrl.searchParams;
@@ -18,7 +21,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    return Response.json({ quote: await getSellQuote(owner, mint, amount) });
+    const quote = params.get("fresh") === "1" ? await getFreshSellQuote(owner, mint, amount) : await getSellQuote(owner, mint, amount);
+    return Response.json({ quote });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.startsWith(RATE_LIMITED)) {

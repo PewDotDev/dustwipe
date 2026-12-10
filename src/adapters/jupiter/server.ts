@@ -36,14 +36,19 @@ interface BuildResponse {
 }
 
 /**
- * Quote selling `amount` (base units) of `mint` from `owner`'s wallet for SOL, cached for about 20 s.
- * Returns null when Jupiter has no route (a cacheable answer). Throws on anything else, which is
- * never cached: a rate limit throws an error whose message starts with RATE_LIMITED.
+ * Quote selling `amount` (base units) of `mint` from `owner`'s wallet for SOL, cached for about 20 s:
+ * good enough to judge a card. Returns null when Jupiter has no route (a cacheable answer). Throws
+ * on anything else, which is never cached: a rate limit throws an error whose message starts with
+ * RATE_LIMITED.
  */
 export async function getSellQuote(owner: Address, mint: Address, amount: string): Promise<SellQuoteJson | null> {
   "use cache";
   cacheLife({ stale: 20, revalidate: 20, expire: 60 });
+  return getFreshSellQuote(owner, mint, amount);
+}
 
+/** The same, straight from Jupiter: for a Sell about to be signed, whose quote must be current. */
+export async function getFreshSellQuote(owner: Address, mint: Address, amount: string): Promise<SellQuoteJson | null> {
   const params = new URLSearchParams({
     inputMint: mint,
     outputMint: SOL_MINT,

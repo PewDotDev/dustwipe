@@ -156,7 +156,13 @@ export interface SwapQuoter {
    * Quote selling `amount` of `mint` for SOL; null when no route exists.
    * Throws when Jupiter can't answer right now (rate limit, outage): that is never "no route".
    */
-  quoteSellAll(request: { owner: Address; mint: Address; amount: bigint }): Promise<SellQuote | null>;
+  quoteSellAll(request: {
+    owner: Address;
+    mint: Address;
+    amount: bigint;
+    /** Skip any cache: the quote is about to be signed, and quotes go stale within seconds. */
+    fresh?: boolean;
+  }): Promise<SellQuote | null>;
 }
 
 export interface PriorityFees {
