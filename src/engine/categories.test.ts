@@ -211,3 +211,40 @@ describe("Dead rules", () => {
     });
   });
 });
+
+describe("Provisional categories for every other priced holding", () => {
+  it("a holding worth a few dollars is provisionally Sellable while its sale price is checked", async () => {
+    // 10 tokens at $0.50
+    expect(await verdict("FiveDollarMint", healthyToken("FiveDollarMint", { priceUsd: 0.5 }))).toEqual({
+      category: { name: "sellable", provisional: true },
+      reason: "Worth about $5 at today's price. Checking sale price…",
+    });
+  });
+
+  it("a holding worth over $50 at today's price is provisionally Worth keeping", async () => {
+    expect(await verdict("RichMint", healthyToken("RichMint", { priceUsd: 12.5 }))).toEqual({
+      category: { name: "worth-keeping", provisional: true },
+      reason: "Worth about $125 at today's price. Checking sale price…",
+    });
+  });
+
+  it("a holding worth less than selling would cost in fees is provisionally Dust", async () => {
+    // 10 tokens at $0.0001 = $0.001, far below a 0.000105 SOL (~$0.016) sell fee at $150/SOL
+    expect(await verdict("CrumbMint", healthyToken("CrumbMint", { priceUsd: 0.0001 }))).toEqual({
+      category: { name: "dust", provisional: true },
+      reason: "Worth less than $0.01 at today's price. Checking sale price…",
+    });
+  });
+
+  it("a token that only mentions SOL in its name isn't taken for an imitation", async () => {
+    const cards = await cardsFor({
+      SolDogMint: withInfo("SolDogMint", { name: "Sol Dog", symbol: "SOLDOG" }),
+      SolanaCatMint: withInfo("SolanaCatMint", { name: "Solana Cat", symbol: "SCAT" }),
+    });
+
+    expect(cards.map((card) => card.category)).toEqual([
+      { name: "sellable", provisional: true },
+      { name: "sellable", provisional: true },
+    ]);
+  });
+});

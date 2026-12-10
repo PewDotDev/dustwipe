@@ -124,7 +124,11 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
   }
 
   const mints = [...new Set(cardHoldings.map((account) => account.mint))];
-  const [prices, topPools] = await Promise.all([market.getTokenPrices(mints), market.getTopPools(mints)]);
+  const [prices, topPools, solUsd] = await Promise.all([
+    market.getTokenPrices(mints),
+    market.getTopPools(mints),
+    market.getSolUsdPrice(),
+  ]);
 
   const cards = await Promise.all(
     cardHoldings.map(async (account): Promise<Card> => {
@@ -135,7 +139,8 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
         price?.lastTradeAt ??
         topPool?.lastTradeAt ??
         (topPool ? (await market.getRecentTrades(account.mint))[0]?.at : undefined);
-      const facts: MarketFacts = { info, price, topPool, lastTradeAt };
+      const marketValueUsd = price ? price.priceUsd * Number(formatUnits(account.amount, account.decimals)) : 0;
+      const facts: MarketFacts = { info, price, topPool, lastTradeAt, marketValueUsd, solUsd };
       const holdingKeepOnly = keepOnly(account);
       const verdict = holdingKeepOnly ? { reason: holdingKeepOnly.message } : judge(facts, now);
       return {
@@ -168,10 +173,13 @@ interface MarketFacts {
   topPool: Pool | null;
   /** ISO 8601 time of the last trade; undefined when none happened in the last 30 days or it is unknown. */
   lastTradeAt?: string;
+  /** Price × balance in USD: only a first guess, never the Real sale value (ADR 0002). */
+  marketValueUsd: number;
+  solUsd: number;
 }
 
 /** Decides a holding's Category, in the order Scam, Dead, then a Provisional one from market data. */
-function judge({ info, price, topPool, lastTradeAt }: MarketFacts, now: Date): Verdict {
+function judge({ info, price, topPool, lastTradeAt, marketValueUsd, solUsd }: MarketFacts, now: Date): Verdict {
   if (info?.isHoneypot === true || info?.isHoneypot === "yes") {
     return scam("This token is built so nobody can ever sell it. It's a trap.");
   }
@@ -205,8 +213,28 @@ function judge({ info, price, topPool, lastTradeAt }: MarketFacts, now: Date): V
   const idleDays = Math.floor((now.getTime() - Date.parse(lastTradeAt)) / DAY_MS);
   if (idleDays > CATEGORY_RULES.deadNoTradeDays) return dead(`Nobody has traded this token in ${idleDays} days.`);
 
-  return { category: { name: "dust", provisional: true }, reason: "Checking sale price…" };
+  return provisional(marketValueUsd, solUsd);
 }
+
+/**
+ * A first guess from market price alone, shown until the swap quote arrives:
+ * Worth keeping above the keep threshold, Dust when selling would likely cost more in
+ * fees than it returns, Sellable otherwise.
+ */
+function provisional(marketValueUsd: number, solUsd: number): Verdict {
+  const sellFeeLamports = CATEGORY_RULES.baseFeeLamports + CATEGORY_RULES.priorityFeeCapLamports;
+  const sellFeeUsd = (Number(sellFeeLamports) / LAMPORTS_PER_SOL) * solUsd;
+  const name: CategoryName =
+    marketValueUsd > CATEGORY_RULES.keepAboveUsd
+      ? "worth-keeping"
+      : marketValueUsd > sellFeeUsd
+        ? "sellable"
+        : "dust";
+  const worth = marketValueUsd < 0.01 ? "less than $0.01" : `about ${formatUsd(marketValueUsd)}`;
+  return { category: { name, provisional: true }, reason: `Worth ${worth} at today's price. Checking sale price…` };
+}
+
+const LAMPORTS_PER_SOL = 1_000_000_000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NO_EXCHANGE = "No exchange lists this token. Nobody can buy it from you.";
