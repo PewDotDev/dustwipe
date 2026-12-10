@@ -237,8 +237,9 @@ function compareSale(quote: SellQuote | null, rentLamports: bigint, solUsd: numb
   };
 }
 
-/** Worth keeping above the keep threshold, then Sellable when selling nets more than burning, else Dust. */
+/** Dead without a quote; Worth keeping above the keep threshold, then Sellable when selling nets more than burning, else Dust. */
 function finalVerdict(sale: SaleComparison): Verdict {
+  if (!sale.quote) return dead("Nobody is buying this token right now, so it can't be sold.");
   const usd = formatUsd(sale.realSaleValueUsd);
   if (sale.realSaleValueUsd > CATEGORY_RULES.keepAboveUsd) {
     return {

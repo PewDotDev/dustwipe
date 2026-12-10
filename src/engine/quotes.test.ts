@@ -171,4 +171,31 @@ describe("final categories from a Jupiter quote", () => {
       { name: "sellable", reason: "Someone will buy this from you for about $1.50 right now." },
     ]);
   });
+
+  it("a fake $80 price backed by only $200 is Dead, even when a sale is quoted", async () => {
+    // 10 tokens at $80 look like $800; the quote would make it look Worth keeping
+    const card = await confirmed("FakePriceMint", {
+      token: healthyToken("FakePriceMint", {
+        priceUsd: 80,
+        pools: [{ address: "FakePricePool", name: "FAKE / SOL", liquidityUsd: 200 }],
+      }),
+      quote: quote("FakePriceMint", "900000000"),
+    });
+
+    expect({ category: card.category, reason: card.reason, sale: card.sale }).toEqual({
+      category: { name: "dead", provisional: false },
+      reason: "Only $200 is on offer for this token anywhere. That's too little for anyone to buy yours.",
+      sale: undefined,
+    });
+  });
+
+  it("a priced token nobody will buy right now is Dead", async () => {
+    const card = await confirmed("NoRouteMint", { token: healthyToken("NoRouteMint") });
+
+    expect({ category: card.category, reason: card.reason, recommended: card.sale?.recommended }).toEqual({
+      category: { name: "dead", provisional: false },
+      reason: "Nobody is buying this token right now, so it can't be sold.",
+      recommended: "burn-and-reclaim",
+    });
+  });
 });
