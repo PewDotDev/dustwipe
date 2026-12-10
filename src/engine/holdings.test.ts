@@ -80,4 +80,37 @@ describe("reading holdings: what gets a card", () => {
       "JitoSolAccount",
     ]);
   });
+
+  it("gathers Empty accounts for closing, with each account's actual rent, instead of showing cards", async () => {
+    const view = await readWallet(
+      holding({ address: "EmptyJunk", mint: "EmptyJunkMint", amount: "0", rentLamports: "2039280" }),
+      holding({
+        address: "EmptyToken2022",
+        mint: "EmptyT22Mint",
+        amount: "0",
+        program: "token-2022",
+        rentLamports: "2074080",
+      }),
+      holding({
+        address: "EmptyWsol",
+        mint: "So11111111111111111111111111111111111111112",
+        amount: "0",
+        decimals: 9,
+      }),
+      holding({ address: "JunkAccount" }),
+    );
+
+    expect(view.cards.map((card) => card.account)).toEqual(["JunkAccount"]);
+    expect(view.protectedTokens).toEqual([]);
+    expect(view.emptyAccounts).toEqual([
+      { account: "EmptyJunk", mint: "EmptyJunkMint", program: "token", rentLamports: 2039280n },
+      { account: "EmptyToken2022", mint: "EmptyT22Mint", program: "token-2022", rentLamports: 2074080n },
+      {
+        account: "EmptyWsol",
+        mint: "So11111111111111111111111111111111111111112",
+        program: "token",
+        rentLamports: 2039280n,
+      },
+    ]);
+  });
 });

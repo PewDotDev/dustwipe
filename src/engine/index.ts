@@ -7,7 +7,15 @@
  *
  * It reads the outside world only through the ports in ./ports.
  */
-import type { Address, InstructionData, MarketData, SwapQuoter, TokenAccount, WalletReader } from "./ports";
+import type {
+  Address,
+  InstructionData,
+  MarketData,
+  SwapQuoter,
+  TokenAccount,
+  TokenProgram,
+  WalletReader,
+} from "./ports";
 
 import { PROTECTED_MINTS } from "./config";
 
@@ -35,10 +43,21 @@ export interface KeptHolding {
   balance: string;
 }
 
+/** A token account with a zero balance: never a card, only closed for its Rent. */
+export interface EmptyAccount {
+  account: Address;
+  mint: Address;
+  program: TokenProgram;
+  /** The account's actual lamport balance, returned when it is closed. */
+  rentLamports: bigint;
+}
+
 export interface CleanupView {
   cards: Card[];
   /** Protected tokens: no card, counted under "Keep N". */
   protectedTokens: KeptHolding[];
+  /** Empty accounts, for "Close N empty accounts". */
+  emptyAccounts: EmptyAccount[];
 }
 
 export interface BuildCardsInput {
@@ -50,8 +69,18 @@ export interface BuildCardsInput {
 
 export async function buildCards({ owner, wallet, market }: BuildCardsInput): Promise<CleanupView> {
   const protectedTokens: KeptHolding[] = [];
+  const emptyAccounts: EmptyAccount[] = [];
   const cardHoldings: TokenAccount[] = [];
   for (const account of await wallet.getTokenAccounts(owner)) {
+    if (account.amount === 0n) {
+      emptyAccounts.push({
+        account: account.address,
+        mint: account.mint,
+        program: account.program,
+        rentLamports: account.rentLamports,
+      });
+      continue;
+    }
     if (looksLikeNft(account)) continue;
     if (Object.hasOwn(PROTECTED_MINTS, account.mint)) {
       protectedTokens.push({
@@ -77,7 +106,7 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
       };
     }),
   );
-  return { cards, protectedTokens };
+  return { cards, protectedTokens, emptyAccounts };
 }
 
 /** NFTs never get a card (decimals 0 with supply 1, collection/edition metadata, or a lone indivisible token). */
