@@ -18,11 +18,16 @@ export interface TokenExtensions {
   /** Cannot be sold, but can still be burned and closed. */
   nonTransferable?: boolean;
   /**
-   * Extensions on the account or its mint that would make burning or closing fail
-   * (e.g. a paused mint, confidential balances, or an extension Dustwipe doesn't know).
-   * A withheld transfer fee is not a blocker: it is moved to the mint first.
+   * Rules that make closing this account fail even when it is empty
+   * (e.g. confidential balances, a close authority other than the owner, an extension
+   * Dustwipe doesn't know). A withheld transfer fee is not one: it is moved to the mint first.
    */
   closeBlockers?: string[];
+  /**
+   * Rules that make burning this token fail (e.g. a paused mint, a closed mint,
+   * permissioned burns). They don't stop an empty account from being closed.
+   */
+  burnBlockers?: string[];
 }
 
 /** One token account owned by the wallet, as read from the chain. */

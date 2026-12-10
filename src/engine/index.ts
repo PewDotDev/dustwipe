@@ -85,7 +85,7 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
   const emptyAccounts: EmptyAccount[] = [];
   const cardHoldings: TokenAccount[] = [];
   for (const account of await wallet.getTokenAccounts(owner)) {
-    if (account.amount === 0n && !keepOnly(account)) {
+    if (account.amount === 0n && !account.extensions.closeBlockers?.length) {
       emptyAccounts.push({
         account: account.address,
         mint: account.mint,
@@ -131,17 +131,20 @@ const FROZEN_MESSAGE =
 
 const TOKEN_RULES_MESSAGE = "This token's rules prevent closing its account";
 
-function keepOnly(account: TokenAccount): KeepOnly | undefined {
-  if (account.frozen) return { reason: "frozen", message: FROZEN_MESSAGE };
-  if (account.extensions.closeBlockers?.length) return { reason: "token-rules", message: TOKEN_RULES_MESSAGE };
+/** Holdings with a balance that can't be burned and closed. (An empty account only needs closing.) */
+function keepOnly({ frozen, extensions }: TokenAccount): KeepOnly | undefined {
+  if (frozen) return { reason: "frozen", message: FROZEN_MESSAGE };
+  if (extensions.closeBlockers?.length || extensions.burnBlockers?.length) {
+    return { reason: "token-rules", message: TOKEN_RULES_MESSAGE };
+  }
   return undefined;
 }
 
-/** NFTs never get a card (decimals 0 with supply 1, collection/edition metadata, or a lone indivisible token). */
+/** NFTs never get a card (decimals 0 with supply of at most 1, collection/edition metadata, or a lone indivisible token). */
 function looksLikeNft({ decimals, amount, nft }: TokenAccount): boolean {
   if (nft.hasCollectionOrEditionMetadata) return true;
   if (decimals !== 0) return false;
-  return nft.supply === 1n || (nft.supply === undefined && amount === 1n);
+  return nft.supply === undefined ? amount === 1n : nft.supply <= 1n;
 }
 
 function formatUnits(amount: bigint, decimals: number): string {

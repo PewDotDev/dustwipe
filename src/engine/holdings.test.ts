@@ -114,21 +114,26 @@ describe("reading holdings: what gets a card", () => {
     ]);
   });
 
-  it("marks a Frozen holding Keep only and explains why, even when its account is empty", async () => {
-    const view = await readWallet(
-      holding({ address: "FrozenJunk", frozen: true }),
-      holding({ address: "FrozenEmpty", amount: "0", frozen: true }),
-      holding({ address: "JunkAccount" }),
-    );
+  it("marks a Frozen holding Keep only and explains why", async () => {
+    const view = await readWallet(holding({ address: "FrozenJunk", frozen: true }), holding({ address: "JunkAccount" }));
 
-    const frozenMessage =
-      "The token's creator froze this in your wallet. Nothing can remove it, but it can't harm you.";
     expect(view.cards.map(({ account, keepOnly }) => ({ account, keepOnly }))).toEqual([
-      { account: "FrozenJunk", keepOnly: { reason: "frozen", message: frozenMessage } },
-      { account: "FrozenEmpty", keepOnly: { reason: "frozen", message: frozenMessage } },
+      {
+        account: "FrozenJunk",
+        keepOnly: {
+          reason: "frozen",
+          message: "The token's creator froze this in your wallet. Nothing can remove it, but it can't harm you.",
+        },
+      },
       { account: "JunkAccount", keepOnly: undefined },
     ]);
-    expect(view.emptyAccounts).toEqual([]);
+  });
+
+  it("still closes a frozen account once it is empty", async () => {
+    const view = await readWallet(holding({ address: "FrozenEmpty", mint: "FrozenMint", amount: "0", frozen: true }));
+
+    expect(view.cards).toEqual([]);
+    expect(view.emptyAccounts.map((empty) => empty.account)).toEqual(["FrozenEmpty"]);
   });
 
   it("records each holding's actual rent, not a fixed amount", async () => {
@@ -146,16 +151,16 @@ describe("reading holdings: what gets a card", () => {
   it("marks a Token-2022 holding whose rules block closing Keep only", async () => {
     const view = await readWallet(
       holding({
-        address: "PausedToken2022",
+        address: "ConfidentialToken2022",
         program: "token-2022",
-        extensions: { closeBlockers: ["pausable"] },
+        extensions: { closeBlockers: ["confidentialTransferAccount"] },
       }),
       holding({ address: "JunkAccount" }),
     );
 
     expect(view.cards.map(({ account, keepOnly }) => ({ account, keepOnly }))).toEqual([
       {
-        account: "PausedToken2022",
+        account: "ConfidentialToken2022",
         keepOnly: { reason: "token-rules", message: "This token's rules prevent closing its account" },
       },
       { account: "JunkAccount", keepOnly: undefined },
@@ -206,5 +211,17 @@ describe("reading holdings: what gets a card", () => {
         extensions: { nonTransferable: true },
       },
     ]);
+  });
+
+  it("marks a holding whose token can't be burned Keep only, but still closes it once empty", async () => {
+    const view = await readWallet(
+      holding({ address: "PausedHolding", program: "token-2022", extensions: { burnBlockers: ["paused"] } }),
+      holding({ address: "PausedEmpty", program: "token-2022", amount: "0", extensions: { burnBlockers: ["paused"] } }),
+    );
+
+    expect(view.cards.map(({ account, keepOnly }) => ({ account, reason: keepOnly?.reason }))).toEqual([
+      { account: "PausedHolding", reason: "token-rules" },
+    ]);
+    expect(view.emptyAccounts.map((empty) => empty.account)).toEqual(["PausedEmpty"]);
   });
 });

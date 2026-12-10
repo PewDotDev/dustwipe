@@ -33,6 +33,7 @@ export interface WalletFixture {
       transferHook?: boolean;
       nonTransferable?: boolean;
       closeBlockers?: string[];
+      burnBlockers?: string[];
     };
     nft: { supply?: string; hasCollectionOrEditionMetadata?: boolean };
   }[];
