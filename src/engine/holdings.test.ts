@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { buildCards } from "./index";
+import { createFixtureAdapters, type WalletFixture } from "../adapters/fixture";
+
+type AccountFixture = WalletFixture["tokenAccounts"][number];
+
+const OWNER = "TestWa11et111111111111111111111111111111111";
+const JUNK_MINT = "JunkMint11111111111111111111111111111111111";
+
+let nextAccount = 0;
+function holding(overrides: Partial<AccountFixture> = {}): AccountFixture {
+  nextAccount += 1;
+  return {
+    address: `TestAccount${nextAccount}`,
+    mint: JUNK_MINT,
+    amount: "1000000",
+    decimals: 6,
+    program: "token",
+    rentLamports: "2039280",
+    frozen: false,
+    extensions: {},
+    nft: { supply: "1000000000000" },
+    ...overrides,
+  };
+}
+
+async function readWallet(...tokenAccounts: AccountFixture[]) {
+  const { wallet, market } = createFixtureAdapters({
+    wallet: { owner: OWNER, tokenAccounts },
+    market: { solUsd: 150, tokens: {} },
+    quotes: { quotes: {} },
+  });
+  return buildCards({ owner: OWNER, wallet, market });
+}
+
+describe("reading holdings: what gets a card", () => {
+  it("leaves out an NFT (no decimals, supply of one) entirely", async () => {
+    const view = await readWallet(
+      holding({ address: "NftAccount", mint: "NftMint", amount: "1", decimals: 0, nft: { supply: "1" } }),
+      holding({ address: "JunkAccount" }),
+    );
+
+    expect(view.cards.map((card) => card.account)).toEqual(["JunkAccount"]);
+  });
+
+  it("leaves out anything else that looks like an NFT", async () => {
+    const view = await readWallet(
+      holding({
+        address: "CollectionItem",
+        mint: "CollectionMint",
+        amount: "1",
+        decimals: 0,
+        nft: { supply: "20", hasCollectionOrEditionMetadata: true },
+      }),
+      holding({ address: "UnknownSupplySingle", mint: "SingleMint", amount: "1", decimals: 0, nft: {} }),
+      holding({ address: "JunkAccount" }),
+    );
+
+    expect(view.cards.map((card) => card.account)).toEqual(["JunkAccount"]);
+  });
+});

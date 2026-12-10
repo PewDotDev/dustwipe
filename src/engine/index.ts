@@ -7,7 +7,7 @@
  *
  * It reads the outside world only through the ports in ./ports.
  */
-import type { Address, InstructionData, MarketData, SwapQuoter, WalletReader } from "./ports";
+import type { Address, InstructionData, MarketData, SwapQuoter, TokenAccount, WalletReader } from "./ports";
 
 export type * from "./ports";
 
@@ -37,7 +37,7 @@ export interface BuildCardsInput {
 }
 
 export async function buildCards({ owner, wallet, market }: BuildCardsInput): Promise<CleanupView> {
-  const accounts = await wallet.getTokenAccounts(owner);
+  const accounts = (await wallet.getTokenAccounts(owner)).filter((account) => !looksLikeNft(account));
   const cards = await Promise.all(
     accounts.map(async (account): Promise<Card> => {
       const info = await market.getTokenInfo(account.mint);
@@ -52,6 +52,13 @@ export async function buildCards({ owner, wallet, market }: BuildCardsInput): Pr
     }),
   );
   return { cards };
+}
+
+/** NFTs never get a card (decimals 0 with supply 1, collection/edition metadata, or a lone indivisible token). */
+function looksLikeNft({ decimals, amount, nft }: TokenAccount): boolean {
+  if (nft.hasCollectionOrEditionMetadata) return true;
+  if (decimals !== 0) return false;
+  return nft.supply === 1n || (nft.supply === undefined && amount === 1n);
 }
 
 function formatUnits(amount: bigint, decimals: number): string {
