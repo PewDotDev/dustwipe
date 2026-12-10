@@ -177,7 +177,8 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
         topPool?.lastTradeAt ??
         (topPool ? (await market.getRecentTrades(account.mint))[0]?.at : undefined);
       const marketValueUsd = price ? price.priceUsd * Number(formatUnits(account.amount, account.decimals)) : 0;
-      const facts: MarketFacts = { info, price, topPool, lastTradeAt, marketValueUsd, solUsd };
+      const unsellable = Boolean(account.extensions.transferHook || account.extensions.nonTransferable);
+      const facts: MarketFacts = { info, price, topPool, lastTradeAt, marketValueUsd, solUsd, unsellable };
       const holdingKeepOnly = keepOnly(account);
       const verdict = holdingKeepOnly ? { reason: holdingKeepOnly.message } : judge(facts, now);
       return {
@@ -305,10 +306,15 @@ interface MarketFacts {
   /** Price × balance in USD: only a first guess, never the Real sale value (ADR 0002). */
   marketValueUsd: number;
   solUsd: number;
+  /** Token-2022 rules (a transfer hook, or non-transferable) mean the holding can never be sold. */
+  unsellable: boolean;
 }
 
 /** Decides a holding's Category, in the order Scam, Dead, then a Provisional one from market data. */
-function judge({ info, price, topPool, lastTradeAt, marketValueUsd, solUsd }: MarketFacts, now: Date): Verdict {
+function judge(
+  { info, price, topPool, lastTradeAt, marketValueUsd, solUsd, unsellable }: MarketFacts,
+  now: Date,
+): Verdict {
   if (info?.isHoneypot === true || info?.isHoneypot === "yes") {
     return scam("This token is built so nobody can ever sell it. It's a trap.");
   }
@@ -331,6 +337,7 @@ function judge({ info, price, topPool, lastTradeAt, marketValueUsd, solUsd }: Ma
     }
   }
 
+  if (unsellable) return dead("This token's rules stop anyone from selling it, so it can only be burned.");
   if (!info && !price && !topPool) return dead(NO_EXCHANGE, { provisional: true });
   if (!topPool) return dead(NO_EXCHANGE);
   if (topPool.liquidityUsd < CATEGORY_RULES.deadLiquidityBelowUsd) {

@@ -227,4 +227,31 @@ describe("final categories from a Jupiter quote", () => {
       },
     ]);
   });
+
+  it("a holding whose token rules forbid selling it can only be burned, whatever the quote", async () => {
+    const cards = await confirmedCards({
+      HookMint: {
+        token: healthyToken("HookMint"),
+        account: { program: "token-2022", extensions: { transferHook: true } },
+        quote: quote("HookMint", "30000000"),
+      },
+      SoulboundMint: {
+        account: { program: "token-2022", extensions: { nonTransferable: true } },
+        quote: quote("SoulboundMint", "30000000"),
+      },
+    });
+
+    expect(cards.map(({ category, reason, sale }) => ({ category, reason, sale }))).toEqual([
+      {
+        category: { name: "dead", provisional: false },
+        reason: "This token's rules stop anyone from selling it, so it can only be burned.",
+        sale: undefined,
+      },
+      {
+        category: { name: "dead", provisional: false },
+        reason: "This token's rules stop anyone from selling it, so it can only be burned.",
+        sale: undefined,
+      },
+    ]);
+  });
 });
