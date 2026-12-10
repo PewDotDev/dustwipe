@@ -57,10 +57,10 @@ export interface MarketFixture {
 
 export interface QuotesFixture {
   /** Recorded `/build` responses keyed by input mint, bigints as strings. */
-  quotes: Record<Address, Omit<SellQuote, "inAmount" | "outLamports" | "feeLamports"> & {
+  quotes: Record<Address, Omit<SellQuote, "inAmount" | "outLamports" | "minOutLamports"> & {
     inAmount: string;
     outLamports: string;
-    feeLamports: string;
+    minOutLamports: string;
   }>;
 }
 
@@ -121,7 +121,7 @@ export function createFixtureAdapters(fixtures: {
         ...quote,
         inAmount: BigInt(quote.inAmount),
         outLamports: BigInt(quote.outLamports),
-        feeLamports: BigInt(quote.feeLamports),
+        minOutLamports: BigInt(quote.minOutLamports),
       };
     },
   };

@@ -314,6 +314,7 @@ describe("Market data on cards", () => {
     expect(card.market).toEqual({
       info: token.info,
       priceUsd: 0.5,
+      priceSource: "coingecko",
       marketValueUsd: 5,
       topPool: { address: "SeenMintPool", name: "HLTH / SOL", liquidityUsd: 250_000 },
       lastTradeAt: daysAgo(2),

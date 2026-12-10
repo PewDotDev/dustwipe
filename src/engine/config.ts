@@ -94,4 +94,11 @@ export const CATEGORY_RULES = {
   priorityFeeCapLamports: 100_000n,
   /** Base network fee per signature, in lamports. */
   baseFeeLamports: 5_000n,
+  /**
+   * Burn & reclaim pairs that share one transaction, for estimating each holding's share
+   * of its fees (a conservative guess; the real packing comes from the transaction size limit).
+   */
+  burnsPerTransactionEstimate: 8n,
+  /** A price impact at or above this fraction is mentioned in the reason line (never changes the Action). */
+  priceImpactNoteFrom: 0.05,
 } as const;

@@ -127,24 +127,33 @@ export interface InstructionData {
   data: string;
 }
 
-/** A quote and instructions for selling a whole holding to SOL (ADR 0001). */
+/**
+ * A quote and instructions for selling a whole holding to SOL, from Jupiter Swap V2 `/build`
+ * (ADR 0001). `/build` charges no swap fee, so the only costs of selling are the network
+ * and priority fees of the transaction itself.
+ */
 export interface SellQuote {
   inputMint: Address;
   inAmount: bigint;
-  /** SOL received, in lamports. */
+  /** SOL received, in lamports (Jupiter's `outAmount`, already net of exchange fees). */
   outLamports: bigint;
-  /** Price impact as a fraction, e.g. 0.12 for 12%. */
+  /** The least SOL received after slippage, in lamports (`otherAmountThreshold`). */
+  minOutLamports: bigint;
+  /** How far below the market price the sale goes, as a fraction: 0.08 for 8%. */
   priceImpact: number;
-  /** Swap fees, in lamports. */
-  feeLamports: bigint;
+  /** The compute unit price instruction (`/build` never sets the limit). */
   computeBudgetInstructions: InstructionData[];
   setupInstructions: InstructionData[];
   swapInstruction: InstructionData;
   cleanupInstruction?: InstructionData;
+  otherInstructions: InstructionData[];
   addressLookupTableAddresses: Address[];
 }
 
 export interface SwapQuoter {
-  /** Quote selling `amount` of `mint` for SOL; null when no route exists. */
+  /**
+   * Quote selling `amount` of `mint` for SOL; null when no route exists.
+   * Throws when Jupiter can't answer right now (rate limit, outage): that is never "no route".
+   */
   quoteSellAll(request: { owner: Address; mint: Address; amount: bigint }): Promise<SellQuote | null>;
 }

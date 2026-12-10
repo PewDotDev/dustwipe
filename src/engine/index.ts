@@ -12,6 +12,7 @@ import type {
   InstructionData,
   MarketData,
   Pool,
+  SellQuote,
   SwapQuoter,
   TokenAccount,
   TokenExtensions,
@@ -37,6 +38,8 @@ export interface Card {
   imageUrl?: string;
   /** Balance in whole tokens, as an exact decimal string. */
   balance: string;
+  /** Balance in base units: the amount a Sell swaps. */
+  amount: bigint;
   program: TokenProgram;
   /** Token-2022 rules that change how this holding can be removed. */
   extensions: TokenExtensions;
@@ -50,6 +53,22 @@ export interface Card {
   reason: string;
   /** The market data the verdict was built from (shown on /debug). */
   market: CardMarketData;
+  /** Sell vs Burn & reclaim, once a swap quote has been checked. */
+  sale?: SaleComparison;
+}
+
+/** The honest comparison behind a final Category. Both totals include the account's Rent. */
+export interface SaleComparison {
+  /** The Jupiter quote the comparison was built from; null when nobody would buy the holding. */
+  quote: SellQuote | null;
+  /** What selling would really return, in USD (ADR 0002): the quote, never price × balance. */
+  realSaleValueUsd: number;
+  /** Quote out − network fees + Rent, in lamports. */
+  sellTotalLamports: bigint;
+  /** Rent − this holding's share of the burn transaction's fees, in lamports. */
+  burnTotalLamports: bigint;
+  /** The better of the two. */
+  recommended: "sell" | "burn-and-reclaim";
 }
 
 export interface CardMarketData {
@@ -58,6 +77,8 @@ export interface CardMarketData {
   priceUsd?: number;
   /** Price × balance in USD: a first guess, never the Real sale value (ADR 0002). */
   marketValueUsd: number;
+  /** Who the price comes from: GeckoTerminal market data, or a Jupiter quote when there was none. */
+  priceSource?: "coingecko" | "jupiter";
   /** The token's most liquid pool; null when it has none. */
   topPool: Pool | null;
   /** ISO 8601 time of the last trade, when one is known. */
@@ -100,6 +121,8 @@ export interface CleanupView {
   protectedTokens: KeptHolding[];
   /** Empty accounts, for "Close N empty accounts". */
   emptyAccounts: EmptyAccount[];
+  /** SOL's price in USD, for showing values in money people know. */
+  solUsd: number;
 }
 
 export interface BuildCardsInput {
@@ -164,6 +187,7 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
         symbol: info?.symbol ?? account.mint,
         imageUrl: info?.imageUrl,
         balance: formatUnits(account.amount, account.decimals),
+        amount: account.amount,
         program: account.program,
         extensions: account.extensions,
         rentLamports: account.rentLamports,
@@ -171,7 +195,7 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
         ...verdict,
         market: {
           info,
-          ...(price && { priceUsd: price.priceUsd }),
+          ...(price && { priceUsd: price.priceUsd, priceSource: "coingecko" as const }),
           marketValueUsd,
           topPool,
           ...(lastTradeAt && { lastTradeAt }),
@@ -179,7 +203,64 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
       };
     }),
   );
-  return { cards, protectedTokens, emptyAccounts };
+  return { cards, protectedTokens, emptyAccounts, solUsd };
+}
+
+export interface ConfirmCardInput {
+  owner: Address;
+  card: Card;
+  quoter: SwapQuoter;
+  solUsd: number;
+}
+
+/**
+ * Turns a Provisional category into a final one with a Jupiter quote for the whole holding.
+ * Cards whose Category is already final (or that are Keep only) come back unchanged.
+ * Throws when the quote can't be fetched right now; the card then stays Provisional.
+ */
+export async function confirmCard({ owner, card, quoter, solUsd }: ConfirmCardInput): Promise<Card> {
+  if (!card.category?.provisional) return card;
+  const quote = await quoter.quoteSellAll({ owner, mint: card.mint, amount: card.amount });
+  const sale = compareSale(quote, card.rentLamports, solUsd);
+  return { ...card, ...finalVerdict(sale), sale };
+}
+
+function compareSale(quote: SellQuote | null, rentLamports: bigint, solUsd: number): SaleComparison {
+  const burnTotalLamports = rentLamports - burnFeeLamports();
+  const sellTotalLamports = quote ? quote.outLamports - sellFeeLamports() + rentLamports : 0n;
+  return {
+    quote,
+    realSaleValueUsd: quote ? lamportsToUsd(quote.outLamports, solUsd) : 0,
+    sellTotalLamports,
+    burnTotalLamports,
+    recommended: quote && sellTotalLamports > burnTotalLamports ? "sell" : "burn-and-reclaim",
+  };
+}
+
+/** Worth keeping above the keep threshold, then Sellable when selling nets more than burning, else Dust. */
+function finalVerdict(sale: SaleComparison): Verdict {
+  const usd = formatUsd(sale.realSaleValueUsd);
+  if (sale.recommended === "sell") {
+    return {
+      category: { name: "sellable", provisional: false },
+      reason: `Someone will buy this from you for about ${usd} right now.`,
+    };
+  }
+  throw new Error("not built yet");
+}
+
+/** Estimated fees of one sell transaction: the base fee plus the capped priority fee. */
+function sellFeeLamports(): bigint {
+  return CATEGORY_RULES.baseFeeLamports + CATEGORY_RULES.priorityFeeCapLamports;
+}
+
+/** Estimated share of a batched burn transaction's fees for one holding. */
+function burnFeeLamports(): bigint {
+  return sellFeeLamports() / CATEGORY_RULES.burnsPerTransactionEstimate;
+}
+
+function lamportsToUsd(lamports: bigint, solUsd: number): number {
+  return (Number(lamports) / LAMPORTS_PER_SOL) * solUsd;
 }
 
 interface Verdict {
