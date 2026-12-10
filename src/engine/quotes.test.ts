@@ -198,4 +198,33 @@ describe("final categories from a Jupiter quote", () => {
       recommended: "burn-and-reclaim",
     });
   });
+
+  it("a token with no market data that Jupiter will buy at a profit is Sellable, priced by Jupiter", async () => {
+    // 0.02 SOL at $150 = $3 for 10 tokens: $0.30 each
+    const card = await confirmed("UnknownMint", { quote: quote("UnknownMint", "20000000") });
+
+    expect({ category: card.category, reason: card.reason }).toEqual({
+      category: { name: "sellable", provisional: false },
+      reason: "Someone will buy this from you for about $3 right now.",
+    });
+    expect(card.market).toMatchObject({ priceUsd: 0.3, priceSource: "jupiter" });
+  });
+
+  it("a token with no market data stays Dead when nobody will buy it, or only at a loss", async () => {
+    const cards = await confirmedCards({
+      UnknownNoRouteMint: {},
+      UnknownLossMint: { quote: quote("UnknownLossMint", "1000") },
+    });
+
+    expect(cards.map(({ category, reason }) => ({ category, reason }))).toEqual([
+      {
+        category: { name: "dead", provisional: false },
+        reason: "No exchange lists this token. Nobody can buy it from you.",
+      },
+      {
+        category: { name: "dead", provisional: false },
+        reason: "Selling it would cost more in fees than it brings in. Burning it gets you more back.",
+      },
+    ]);
+  });
 });

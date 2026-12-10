@@ -222,6 +222,19 @@ export async function confirmCard({ owner, card, quoter, solUsd }: ConfirmCardIn
   if (!card.category?.provisional) return card;
   const quote = await quoter.quoteSellAll({ owner, mint: card.mint, amount: card.amount });
   const sale = compareSale(quote, card.rentLamports, solUsd);
+  // A token GeckoTerminal knows nothing about is provisionally Dead: it stays Dead unless
+  // Jupiter will buy it at a profit, and then the price shown is Jupiter's.
+  if (card.category.name === "dead") {
+    if (!quote) return { ...card, ...dead(NO_EXCHANGE), sale };
+    if (sale.recommended !== "sell") return { ...card, ...dead(SELLING_LOSES), sale };
+    const priceUsd = sale.realSaleValueUsd / Number(card.balance);
+    return {
+      ...card,
+      ...finalVerdict(sale),
+      sale,
+      market: { ...card.market, priceUsd, priceSource: "jupiter", marketValueUsd: sale.realSaleValueUsd },
+    };
+  }
   return { ...card, ...finalVerdict(sale), sale };
 }
 
@@ -260,10 +273,7 @@ function finalVerdict(sale: SaleComparison): Verdict {
       reason: `Someone will buy this from you for about ${usd} right now.`,
     };
   }
-  return {
-    category: { name: "dust", provisional: false },
-    reason: "Selling it would cost more in fees than it brings in. Burning it gets you more back.",
-  };
+  return { category: { name: "dust", provisional: false }, reason: SELLING_LOSES };
 }
 
 /** Estimated fees of one sell transaction: the base fee plus the capped priority fee. */
@@ -357,6 +367,7 @@ const LAMPORTS_PER_SOL = 1_000_000_000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NO_EXCHANGE = "No exchange lists this token. Nobody can buy it from you.";
+const SELLING_LOSES = "Selling it would cost more in fees than it brings in. Burning it gets you more back.";
 
 function dead(reason: string, { provisional = false } = {}): Verdict {
   return { category: { name: "dead", provisional }, reason };
