@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { formatUsd, lamportsToUsd, type Card, type JunkPile } from "@/engine";
-import { CATEGORY_BADGES, displaySymbol, formatSol } from "../holding-card";
+import { CATEGORY_BADGES, CardFace, TokenAvatar, displaySymbol, formatSol } from "../holding-card";
 import { GeckoTerminalCredit } from "../attribution";
-import { ChevronIcon, PileIcon, SplitIcon } from "./icons";
+import { ChevronIcon, SplitIcon } from "./icons";
 
 /** "N tokens · X dead · Y scam · Burn all +Z SOL" */
 export function junkPileSummary(pile: JunkPile): string {
@@ -29,21 +29,27 @@ export function JunkPileCard({
   const [open, setOpen] = useState(false);
   const inPile = pile.accounts.map((account) => cards.find((card) => card.account === account)).filter((card) => card !== undefined);
   return (
-    <div className="flex h-full flex-col gap-3 rounded-3xl border border-white/10 bg-surface p-5 shadow-xl shadow-black/40">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-background text-orange-300">
-            <PileIcon className="h-6 w-6" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="truncate text-xl font-semibold">Junk pile</h2>
-            <p className="truncate text-sm text-muted">Scam airdrops and tokens nobody can buy</p>
+    <CardFace>
+      {!open && (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+          <div aria-hidden className="relative mb-2 flex h-24 w-48 items-center justify-center">
+            <div className="absolute -inset-4 rounded-full bg-orange-400/15 blur-2xl" />
+            {inPile.slice(0, 5).map((card, i, shown) => {
+              const offset = i - (shown.length - 1) / 2;
+              return (
+                <div key={card.account} className="absolute" style={{ transform: `translateX(${offset * 30}px) rotate(${offset * 8}deg)` }}>
+                  <TokenAvatar card={card} symbol={displaySymbol(card)} size="md" />
+                </div>
+              );
+            })}
           </div>
+          <h2 className="font-heading text-3xl font-bold">Junk pile</h2>
+          <p className="-mt-1 text-sm text-muted">Scam airdrops and tokens nobody can buy</p>
+          <span className="rounded-full border border-orange-400/50 bg-orange-400/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-orange-300">
+            Junk
+          </span>
         </div>
-        <span className="shrink-0 rounded-full border border-orange-400/50 bg-orange-400/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-orange-300">
-          Junk
-        </span>
-      </div>
+      )}
 
       <button
         type="button"
@@ -51,9 +57,9 @@ export function JunkPileCard({
         aria-controls="junk-pile-list"
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-background/40 px-4 py-3 text-left hover:bg-white/5"
+        className="relative flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-black/25 px-4 py-3 text-left ring-1 ring-white/5 hover:bg-white/5"
       >
-        <span className="text-base leading-relaxed tabular-nums">{junkPileSummary(pile)}</span>
+        <span className="text-sm leading-relaxed tabular-nums">{junkPileSummary(pile)}</span>
         <ChevronIcon className={`h-5 w-5 shrink-0 text-muted transition ${open ? "rotate-90" : ""}`} />
       </button>
 
@@ -62,7 +68,7 @@ export function JunkPileCard({
           id="junk-pile-list"
           aria-label="Tokens in the Junk pile"
           onPointerDown={(event) => event.stopPropagation()}
-          className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1"
+          className="relative -mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1"
         >
           {inPile.map((card) => {
             const badge = card.category && CATEGORY_BADGES[card.category.name];
@@ -82,7 +88,7 @@ export function JunkPileCard({
           })}
         </ul>
       ) : (
-        <p className="text-base leading-relaxed text-muted">
+        <p className="text-center text-[15px] leading-snug text-zinc-300">
           None of these can be sold. Burning them all closes their accounts and gives you back about{" "}
           {formatUsd(lamportsToUsd(pile.burnTotalLamports, solUsd))} in rent.
         </p>
@@ -93,14 +99,14 @@ export function JunkPileCard({
           type="button"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={onReview}
-          className="mt-auto flex min-h-11 items-center justify-center gap-2 rounded-full border border-zinc-600 px-4 text-sm font-semibold text-zinc-200 hover:bg-white/5"
+          className="relative flex min-h-11 items-center justify-center gap-2 rounded-full border border-zinc-600 px-4 text-sm font-semibold text-zinc-200 hover:bg-white/5"
         >
           <SplitIcon className="h-4 w-4" /> Review one by one
         </button>
       )}
-      <p className={`text-xs text-muted ${onReview ? "" : "mt-auto"}`}>
+      <p className="text-center text-[11px] text-muted">
         <GeckoTerminalCredit />
       </p>
-    </div>
+    </CardFace>
   );
 }

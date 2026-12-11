@@ -31,55 +31,54 @@ export function HoldingCard({
   const name = card.name === card.mint ? "Unknown token" : card.name;
   const badge = card.category && CATEGORY_BADGES[card.category.name];
   const checking = Boolean(card.category?.provisional);
+  const glow = CATEGORY_GLOW[card.category?.name ?? "worth-keeping"];
   return (
-    <div className="flex h-full flex-col gap-3 rounded-3xl border border-white/10 bg-surface p-5 shadow-xl shadow-black/40">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <TokenAvatar card={card} symbol={symbol} />
-          <div className="min-w-0">
-            <h2 className="truncate text-xl font-semibold">{symbol}</h2>
-            <p className="truncate text-sm text-muted">{name}</p>
-          </div>
+    <CardFace>
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 pt-2 text-center">
+        <div className="relative mb-1">
+          <div aria-hidden className="absolute -inset-8 rounded-full blur-2xl" style={{ background: glow }} />
+          <TokenAvatar card={card} symbol={symbol} size="lg" />
         </div>
-        {badge && (
-          <span
-            className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${badge.className}`}
-          >
-            {badge.label}
-            {checking && <span className="sr-only"> (not final yet)</span>}
-          </span>
-        )}
-        {card.keepOnly && (
-          <span className="shrink-0 rounded-full border border-zinc-500/40 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-zinc-300">
-            Keep only
-          </span>
-        )}
+        <h2 className="max-w-full truncate font-heading text-3xl font-bold">{symbol}</h2>
+        <p className="-mt-1 max-w-full truncate text-sm text-muted">{name}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {badge && (
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${badge.className}`}
+            >
+              {badge.label}
+              {checking && <span className="sr-only"> (not final yet)</span>}
+            </span>
+          )}
+          {card.keepOnly && (
+            <span className="rounded-full border border-zinc-500/40 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+              Keep only
+            </span>
+          )}
+        </div>
+        <p className="max-w-full truncate text-sm text-muted tabular-nums">
+          {card.balance} {symbol}
+          {card.sale?.quote && <> · ≈ {formatUsd(card.sale.realSaleValueUsd)} if sold</>}
+        </p>
       </div>
-      <p className="text-lg tabular-nums">
-        {card.balance} <span className="text-muted">{symbol}</span>
-      </p>
-      <p className="text-base leading-relaxed">
-        {quoteFailed && card.reason.endsWith(CHECKING) ? card.reason.slice(0, -CHECKING.length).trim() : card.reason}
-      </p>
-      <div className="mt-auto flex flex-col gap-1 text-sm">
+      <div className="flex flex-col gap-2 text-center">
+        <p className="text-[15px] leading-snug text-zinc-300">
+          {quoteFailed && card.reason.endsWith(CHECKING) ? card.reason.slice(0, -CHECKING.length).trim() : card.reason}
+        </p>
         {checking && !quoteFailed && !card.reason.endsWith(CHECKING) && (
-          <p className="flex items-center gap-2 text-muted" aria-live="polite">
+          <p className="flex items-center justify-center gap-2 text-sm text-muted" aria-live="polite">
             <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-muted" />
             {CHECKING}
           </p>
         )}
         {card.sale?.quote && (
-          <p className="tabular-nums">
-            Sell +{formatSol(card.sale.sellTotalLamports)} SOL · Burn &amp; reclaim +
-            {formatSol(card.sale.burnTotalLamports)} SOL
-            <span className="text-muted"> (rent included)</span>
+          <p className="text-xs text-muted tabular-nums">
+            Sell +{formatSol(card.sale.sellTotalLamports)} SOL · Burn &amp; reclaim +{formatSol(card.sale.burnTotalLamports)} SOL
+            (rent included)
           </p>
         )}
-        {card.sale?.quote && (
-          <p className="text-xs text-muted tabular-nums">≈ {formatUsd(card.sale.realSaleValueUsd)} if sold</p>
-        )}
         {onChangeHow && !card.keepOnly && <ActionLine card={card} onClick={onChangeHow} />}
-        <p className="text-xs text-muted">
+        <p className="text-[11px] text-muted">
           <GeckoTerminalCredit />
           {card.sale?.quote && (
             <>
@@ -89,6 +88,27 @@ export function HoldingCard({
           )}
         </p>
       </div>
+    </CardFace>
+  );
+}
+
+/** A soft glow behind the token logo, in its Category's colour. */
+const CATEGORY_GLOW: Record<CategoryName, string> = {
+  scam: "rgb(244 114 182 / 0.28)",
+  dead: "rgb(251 146 60 / 0.22)",
+  dust: "rgb(251 146 60 / 0.22)",
+  sellable: "rgb(56 189 248 / 0.28)",
+  "worth-keeping": "rgb(161 161 170 / 0.22)",
+};
+
+/** The card itself: a portrait card with a lit edge and an inner frame line, shared by every card in the deck. */
+export function CardFace({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
+  return (
+    <div
+      className={`relative flex h-full flex-col gap-3 overflow-hidden rounded-[28px] bg-[linear-gradient(170deg,#1f2531,#12151c_70%)] px-6 pt-6 pb-5 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-white/10 ${className}`}
+    >
+      <div aria-hidden className="pointer-events-none absolute inset-2 rounded-[22px] border border-white/[0.06]" />
+      {children}
     </div>
   );
 }
@@ -108,7 +128,7 @@ function ActionLine({ card, onClick }: { card: Card; onClick: () => void }) {
       onPointerDown={(event) => event.stopPropagation()}
       onClick={onClick}
       aria-haspopup="dialog"
-      className="mt-1 flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-background/40 px-4 py-2 text-left hover:bg-white/5"
+      className="relative flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-black/25 px-4 py-2 text-left ring-1 ring-white/5 hover:bg-white/5"
     >
       <span className="flex flex-col">
         <span className="text-xs text-muted">If removed</span>
@@ -121,16 +141,17 @@ function ActionLine({ card, onClick }: { card: Card; onClick: () => void }) {
   );
 }
 
-function TokenAvatar({ card, symbol }: { card: Card; symbol: string }) {
+export function TokenAvatar({ card, symbol, size = "md" }: { card: Card; symbol: string; size?: "md" | "lg" }) {
+  const box = size === "lg" ? "h-20 w-20 ring-4 ring-white/10 sm:h-24 sm:w-24" : "h-11 w-11";
   if (card.imageUrl) {
     // Token logos come from many hosts; a plain img avoids allow-listing each one.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={card.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-full bg-background object-cover" />;
+    return <img src={card.imageUrl} alt="" className={`relative shrink-0 rounded-full bg-background object-cover ${box}`} />;
   }
   return (
     <span
       aria-hidden
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-background text-sm font-semibold text-muted"
+      className={`relative flex shrink-0 items-center justify-center rounded-full bg-background font-semibold text-muted ${box} ${size === "lg" ? "text-2xl" : "text-sm"}`}
     >
       {symbol.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "?"}
     </span>
