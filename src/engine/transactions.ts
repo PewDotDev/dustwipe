@@ -15,7 +15,9 @@ import type {
   TokenExtensions,
   TokenProgram,
 } from "./ports";
-import { whyNeverSold, type Card, type Review } from "./index";
+import type { Card } from "./cards";
+import type { Review } from "./review";
+import { whyNeverSold } from "./removing";
 import { CATEGORY_RULES, COMPUTE_UNITS } from "./config";
 
 export interface PlannedTransaction {

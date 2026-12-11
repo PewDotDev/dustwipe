@@ -4,7 +4,7 @@
  * is asked, then sign, send and confirm. "Retry failed" runs the same steps for the failed holdings only.
  */
 import type { Address, Chain, PriorityFees, SwapQuoter } from "./ports";
-import type { Review } from "./index";
+import type { Review } from "./review";
 import {
   assertSafePlan,
   buildTransactions,
