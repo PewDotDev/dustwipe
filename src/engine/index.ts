@@ -284,7 +284,7 @@ function isJunk(card: Card): boolean {
  */
 function estimatedSaleValueUsd(card: Card): number {
   if (card.sale) return card.sale.realSaleValueUsd;
-  if (card.keepOnly || card.category?.name === "scam" || card.category?.name === "dead") return 0;
+  if (card.keepOnly || canNeverSell(card) || card.category?.name === "dead") return 0;
   return card.market.marketValueUsd;
 }
 
@@ -618,9 +618,27 @@ export function applyQueueEvent(state: QueueState, event: QueueEvent): QueueStat
   }
 }
 
-/** Scam holdings are never sold; nor are holdings whose token rules block transfers. */
+/** Why a holding is never sold, in plain language. */
+export interface NeverSold {
+  message: string;
+  /** True for Scam holdings: Dustwipe refuses for the user's safety (the screens warn). */
+  forSafety: boolean;
+}
+
+/**
+ * Scam holdings are never sold; nor are holdings whose token rules block transfers. The one
+ * place that decides it: the Queue, the change-how sheet, the cards and the transactions ask here.
+ */
+export function whyNeverSold(card: Pick<Card, "category" | "extensions">): NeverSold | undefined {
+  if (card.category?.name === "scam") return { message: "Selling disabled for your safety.", forSafety: true };
+  if (card.extensions.transferHook || card.extensions.nonTransferable) {
+    return { message: "This token's rules stop anyone from selling it, so it can only be burned.", forSafety: false };
+  }
+  return undefined;
+}
+
 function canNeverSell(card: Card): boolean {
-  return card.category?.name === "scam" || Boolean(card.extensions.transferHook || card.extensions.nonTransferable);
+  return whyNeverSold(card) !== undefined;
 }
 
 /** Whether a card can be swiped on its own: it is in the deck and not hidden in a pending Junk pile. */
@@ -664,7 +682,7 @@ export interface RemoveOutcome {
  */
 export function removeOutcome(card: Card, how?: "sell" | "burn-and-reclaim"): RemoveOutcome {
   const burnBack = card.rentLamports - burnFeeLamports();
-  if (card.category?.name === "scam" || how === "burn-and-reclaim") {
+  if (canNeverSell(card) || how === "burn-and-reclaim") {
     return { action: "burn-and-reclaim", backLamports: burnBack };
   }
   if (card.category?.provisional) return { action: "undecided", backLamports: burnBack };

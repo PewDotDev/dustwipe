@@ -11,6 +11,7 @@ import {
   settleRemoves,
   startQueue,
   summariseQueue,
+  whyNeverSold,
   type Card,
   type Chain,
   type CleanupView,
@@ -453,7 +454,8 @@ function RemoveStamp({ card }: { card: Card }) {
   }
   const outcome = removeOutcome(card);
   const rentBack = `+${formatSol(outcome.action === "sell" ? card.rentLamports : outcome.backLamports)} SOL rent back`;
-  if (card.category?.name === "scam") {
+  const neverSold = whyNeverSold(card);
+  if (neverSold?.forSafety) {
     return (
       <Stamp
         tone="scam"
@@ -463,7 +465,7 @@ function RemoveStamp({ card }: { card: Card }) {
           <span key="warn" className="flex items-center gap-1.5">
             <WarningIcon className="h-4 w-4 shrink-0" /> Warning: this is a scam token
           </span>,
-          "Selling disabled for your safety",
+          neverSold.message.replace(/\.$/, ""),
           rentBack,
         ]}
       />

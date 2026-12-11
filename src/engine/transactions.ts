@@ -15,7 +15,7 @@ import type {
   TokenExtensions,
   TokenProgram,
 } from "./ports";
-import type { Card, Review } from "./index";
+import { whyNeverSold, type Card, type Review } from "./index";
 import { CATEGORY_RULES, COMPUTE_UNITS } from "./config";
 
 export interface PlannedTransaction {
@@ -215,7 +215,7 @@ async function sellTransaction(
   quoter: SwapQuoter,
   fees: PriorityFees,
 ): Promise<{ transaction: PlannedTransaction; closeLater?: Removal } | NoSale> {
-  const blocked = whyNeverSold(card);
+  const blocked = whyNotSold(card);
   if (blocked) return { reason: blocked };
   let quote: SellQuote | null;
   try {
@@ -261,14 +261,9 @@ function closeSold(owner: Address, card: Card): Removal {
   return { kind: "sold", account: card.account, instructions: [...harvestFees(card), closeAccount(owner, card.account, card.program)] };
 }
 
-/** Scam holdings are never sold; nor are holdings whose token rules block transfers. */
-function whyNeverSold(card: Card): string | undefined {
-  if (card.keepOnly) return card.keepOnly.message;
-  if (card.category?.name === "scam") return "Selling disabled for your safety.";
-  if (card.extensions.transferHook || card.extensions.nonTransferable) {
-    return "This token's rules stop anyone from selling it, so it can only be burned.";
-  }
-  return undefined;
+/** Keep-only holdings, Scam holdings and holdings whose rules block transfers are never sold. */
+function whyNotSold(card: Card): string | undefined {
+  return card.keepOnly?.message ?? whyNeverSold(card)?.message;
 }
 
 const BALANCE_CHANGED = "The balance changed since Dustwipe read your wallet. Try again to use the new balance.";

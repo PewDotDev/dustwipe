@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { displaySymbol, formatSol } from "../holding-card";
-import { formatUsd, lamportsToUsd, removeOptions, type Card, type RemoveOption } from "@/engine";
+import { formatUsd, lamportsToUsd, removeOptions, whyNeverSold, type Card, type RemoveOption } from "@/engine";
 import { WarningIcon } from "./icons";
 
 export type HowChoice = "sell" | "burn-and-reclaim";
@@ -40,6 +40,7 @@ export function ChangeHowSheet({
   onKeep?: () => void;
 }) {
   const options = removeOptions(card);
+  const neverSold = whyNeverSold(card);
   const symbol = displaySymbol(card);
   const first = useRef<HTMLButtonElement>(null);
 
@@ -88,12 +89,13 @@ export function ChangeHowSheet({
             </li>
           ))}
         </ul>
-        {card.category?.name === "scam" && (
+        {neverSold?.forSafety && (
           <p className="flex items-center gap-2 text-sm text-pink-300">
-            <WarningIcon className="h-4 w-4 shrink-0" /> Selling disabled for your safety
+            <WarningIcon className="h-4 w-4 shrink-0" /> {neverSold.message}
           </p>
         )}
-        {card.category?.name !== "scam" && !options.some((option) => option.action === "sell") && (
+        {neverSold && !neverSold.forSafety && <p className="text-sm text-muted">{neverSold.message}</p>}
+        {!neverSold && !options.some((option) => option.action === "sell") && (
           <p className="text-sm text-muted">Nobody would buy this token, so it can only be burned.</p>
         )}
         {onKeep && (
