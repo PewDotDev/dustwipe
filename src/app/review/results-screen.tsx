@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Address, PriorityFees, Review, SwapQuoter } from "@/engine";
+import { retryOf, type Address, type PriorityFees, type Review, type SwapQuoter } from "@/engine";
 import type { Chain } from "@/adapters/chain";
 import { approveTransactions, prepareTransactions, type Dropped, type TransactionResult } from "./approve";
 import { WarningIcon } from "../deck/icons";
@@ -41,9 +41,8 @@ export function ResultsScreen({
     setRetrying(true);
     setRetryError(false);
     try {
-      const only = failed.flatMap((result) => result.transaction.holdings);
-      // Rebuilt from scratch: Sells get a fresh quote.
-      const prepared = await prepareTransactions({ owner, review, fees, quoter, chain, only });
+      // Rebuilt from scratch: Sells get a fresh quote; sold accounts whose close failed are only closed.
+      const prepared = await prepareTransactions({ owner, review, fees, quoter, chain, ...retryOf(results) });
       const retried = await approveTransactions({ owner, plan: prepared.plan, chain });
       setResults([...results.filter((result) => result.status === "done"), ...retried]);
       setDropped(prepared.dropped);

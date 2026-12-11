@@ -6,12 +6,14 @@ import {
   buildTransactions,
   confirmCard,
   explainFailure,
+  retryOf,
   reviewQueue,
   startQueue,
   type CleanupView,
   type InstructionData,
   type PriorityFees,
   type QueueEvent,
+  type SentTransaction,
   type SwapQuoter,
   withSimulatedComputeUnits,
 } from "./index";
@@ -969,6 +971,51 @@ describe("retrying failed transactions", () => {
 
     expect(retry.transactions.map((tx) => tx.holdings)).toEqual([failed.holdings]);
     expect(retry.transactions[0].label).toBe("Burn & reclaim 3 tokens, Close 1 empty account");
+  });
+
+  /** A Sell whose route leaves no room for its close, so the close is sent after the sale. */
+  async function sellWithCloseAfter() {
+    const pools = Array.from({ length: 20 }, (_, i) => key(100 + i));
+    const { view, cards, quoter } = await wallet({ [key(20)]: sellable(key(20), { pools, padding: 25 }, { address: key(21) }) });
+    const review = reviewOf(view, cards, [{ type: "remove", account: key(21) }]);
+    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees, quoter });
+    const [sell, closeAfter] = plan.transactions;
+    expect(closeAfter.afterSale).toBe(true);
+    return { review, quoter, sell, closeAfter };
+  }
+
+  it("only closes a sold account whose close after the sale failed: the sale already landed, so it is never sold again", async () => {
+    const { review, sell, closeAfter } = await sellWithCloseAfter();
+    const { quoter, asked } = recordingQuoter({});
+    const results: SentTransaction[] = [
+      { transaction: sell, status: "done" },
+      { transaction: closeAfter, status: "failed" },
+    ];
+
+    const retry = await buildTransactions({ owner: OWNER, review, fees: quietFees, quoter, ...retryOf(results) });
+
+    expect(asked).toEqual([]);
+    expect(retry.leftOut).toEqual([]);
+    expect(retry.transactions).toHaveLength(1);
+    expect(retry.transactions[0]).toMatchObject({ kind: "burn-and-close", label: "Close 1 sold token's account", holdings: [key(21)] });
+    // The sale has landed, so the close can be checked and sent straight away.
+    expect(retry.transactions[0].afterSale).toBeFalsy();
+    expect(work(retry.transactions[0].instructions).map(bytes)).toEqual([[9]]);
+  });
+
+  it("sells again, with its close after, when the sale itself failed", async () => {
+    const { review, quoter, sell, closeAfter } = await sellWithCloseAfter();
+    const results: SentTransaction[] = [
+      { transaction: sell, status: "failed" },
+      { transaction: closeAfter, status: "failed" },
+    ];
+
+    const retry = await buildTransactions({ owner: OWNER, review, fees: quietFees, quoter, ...retryOf(results) });
+
+    expect(retry.transactions.map((tx) => ({ kind: tx.kind, afterSale: Boolean(tx.afterSale) }))).toEqual([
+      { kind: "sell", afterSale: false },
+      { kind: "burn-and-close", afterSale: true },
+    ]);
   });
 });
 

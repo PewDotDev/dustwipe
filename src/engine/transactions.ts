@@ -65,6 +65,38 @@ export interface BuildTransactionsInput {
    * Defaults to everything in the review.
    */
   only?: readonly Address[];
+  /**
+   * Sold holdings whose account is still open: their Sell landed but the close sent after it
+   * failed. They are only closed, never sold again (see `retryOf`).
+   */
+  sold?: readonly Address[];
+}
+
+/** A transaction that was sent, and whether it landed. */
+export interface SentTransaction {
+  transaction: PlannedTransaction;
+  status: TransactionStatus;
+}
+
+/** "done": it landed; "failed": it didn't, or wasn't sent. */
+export type TransactionStatus = "done" | "failed";
+
+/**
+ * What "Retry failed" rebuilds: the holdings of the transactions that failed, and among them the
+ * sold holdings whose Sell landed but whose close after the sale didn't (they are only closed).
+ */
+export function retryOf(results: readonly SentTransaction[]): Required<Pick<BuildTransactionsInput, "only" | "sold">> {
+  const failed = results.filter((result) => result.status === "failed");
+  const landedSales = new Set(
+    results.filter((r) => r.status === "done" && r.transaction.kind === "sell").flatMap((r) => r.transaction.holdings),
+  );
+  const only = [...new Set(failed.flatMap((result) => result.transaction.holdings))];
+  const sold = [
+    ...new Set(
+      failed.filter((r) => r.transaction.afterSale).flatMap((r) => r.transaction.holdings.filter((h) => landedSales.has(h))),
+    ),
+  ];
+  return { only, sold };
 }
 
 const PROGRAM_IDS: Record<TokenProgram, Address> = {
@@ -79,13 +111,15 @@ const COMPUTE_BUDGET_PROGRAM: Address = "ComputeBudget11111111111111111111111111
  * and blocked holdings are never included, Scam holdings and holdings whose rules block transfers
  * are never sold, and the whole plan passes the safety rule or this throws.
  */
-export async function buildTransactions({ owner, review, fees, quoter, only }: BuildTransactionsInput): Promise<TransactionPlan> {
+export async function buildTransactions({ owner, review, fees, quoter, only, sold = [] }: BuildTransactionsInput): Promise<TransactionPlan> {
   const included = (account: Address) => !only || only.includes(account);
   const leftOut: LeftOut[] = [];
   const sells: PlannedTransaction[] = [];
   const closeAfterSale: Removal[] = [];
+  const toSell = review.sell.items.filter(({ account }) => included(account) && !sold.includes(account));
+  const soldStillOpen = review.sell.items.filter(({ account }) => included(account) && sold.includes(account));
   // One at a time: Jupiter rate-limits bursts.
-  for (const { card } of review.sell.items.filter(({ account }) => included(account))) {
+  for (const { card } of toSell) {
     const sell = await sellTransaction(owner, card, quoter, fees);
     if ("reason" in sell) {
       leftOut.push({ accounts: [card.account], reason: sell.reason });
@@ -97,6 +131,8 @@ export async function buildTransactions({ owner, review, fees, quoter, only }: B
   // A Sell's unwrap already closes the owner's wrapped-SOL account; closing it again would fail.
   const closedBySells = new Set(sells.flatMap((tx) => tx.instructions.filter(isCloseAccount).map((ix) => ix.accounts[0].pubkey)));
   const removals: Removal[] = [
+    // Their sale has landed, so these closes can be checked and sent straight away.
+    ...soldStillOpen.map(({ card }) => closeSold(owner, card)),
     ...review.burnAndReclaim.items.filter(({ card }) => included(card.account) && canBurnAndClose(card)).map(
       ({ card }): Removal => ({
         kind: "burn",
@@ -195,11 +231,7 @@ async function sellTransaction(
     return { reason: "This token sits in an account the exchange can't sell from, so it wasn't sold. You can burn it instead." };
   }
 
-  const close: Removal = {
-    kind: "sold",
-    account: card.account,
-    instructions: [...harvestFees(card), closeAccount(owner, card.account, card.program)],
-  };
+  const close = closeSold(owner, card);
   const swap = [...quote.setupInstructions, quote.swapInstruction];
   const after = [...(quote.cleanupInstruction ? [quote.cleanupInstruction] : []), ...quote.otherInstructions];
   const withClose = [...swap, ...close.instructions, ...after];
@@ -222,6 +254,11 @@ async function sellTransaction(
     return { reason: "The sale Jupiter offered didn't pass Dustwipe's safety check, so it wasn't sold." };
   }
   return closeFits ? { transaction } : { transaction, closeLater: close };
+}
+
+/** A sold holding's account closed, its rent back to the owner. */
+function closeSold(owner: Address, card: Card): Removal {
+  return { kind: "sold", account: card.account, instructions: [...harvestFees(card), closeAccount(owner, card.account, card.program)] };
 }
 
 /** Scam holdings are never sold; nor are holdings whose token rules block transfers. */

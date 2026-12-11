@@ -46,6 +46,7 @@ export async function prepareTransactions({
   quoter,
   chain,
   only,
+  sold,
 }: {
   owner: Address;
   review: Review;
@@ -53,11 +54,13 @@ export async function prepareTransactions({
   quoter: SwapQuoter;
   chain: Chain;
   only?: readonly Address[];
+  /** Sold holdings whose close after the sale failed: only closed (see `retryOf`). */
+  sold?: readonly Address[];
 }): Promise<Prepared> {
   const dropped: Dropped[] = [];
   let included = only;
   for (let round = 0; ; round++) {
-    const plan = await buildTransactions({ owner, review, fees, quoter, only: included });
+    const plan = await buildTransactions({ owner, review, fees, quoter, only: included, sold });
     dropped.push(...plan.leftOut);
     const checked = plan.transactions.filter((tx) => !tx.afterSale);
     const simulations = await chain.simulate(owner, checked);
