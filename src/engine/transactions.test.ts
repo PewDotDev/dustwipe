@@ -165,6 +165,22 @@ describe("the program each instruction goes to", () => {
 });
 
 describe("Close transactions", () => {
+  it("close an empty account the token's creator froze (only a frozen account with a balance is stuck)", async () => {
+    const { view, cards } = await wallet({
+      Frozen: { account: { amount: "0", frozen: true } },
+      FrozenFull: { token: scamToken("FrozenFull"), account: { frozen: true } },
+    });
+    const review = reviewOf(view, cards, []);
+
+    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees, quoter: noQuotes });
+
+    expect(review.close.accounts.map((empty) => empty.account)).toEqual([accountOf("Frozen")]);
+    expect(review.cantRemove.cards.map((card) => card.account)).toEqual([accountOf("FrozenFull")]);
+    expect(plan.transactions.map((tx) => ({ label: tx.label, holdings: tx.holdings }))).toEqual([
+      { label: "Close 1 empty account", holdings: [accountOf("Frozen")] },
+    ]);
+  });
+
   it("close each empty account with its own program, rent going back to the owner", async () => {
     const { view, cards } = await wallet({
       Empty1: { account: { amount: "0" } },
