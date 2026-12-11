@@ -24,7 +24,7 @@ export function HoldingCard({
 }: {
   card: Card;
   onChangeHow?: () => void;
-  /** The sale price couldn't be fetched: say so instead of "Checking sale price…". */
+  /** The sale price couldn't be fetched: drop "Checking sale price…" (the deck explains, with a retry). */
   quoteFailed?: boolean;
 }) {
   const symbol = displaySymbol(card);
@@ -62,7 +62,6 @@ export function HoldingCard({
         {quoteFailed && card.reason.endsWith(CHECKING) ? card.reason.slice(0, -CHECKING.length).trim() : card.reason}
       </p>
       <div className="mt-auto flex flex-col gap-1 text-sm">
-        {checking && quoteFailed && <p className="text-rose-200">Couldn&apos;t check the sale price yet.</p>}
         {checking && !quoteFailed && !card.reason.endsWith(CHECKING) && (
           <p className="flex items-center gap-2 text-muted" aria-live="polite">
             <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-muted" />
