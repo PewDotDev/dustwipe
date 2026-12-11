@@ -1,0 +1,366 @@
+{
+ "recordedAt": "2026-12-10T17:34:17.575Z",
+ "source": "GeckoTerminal public API; SOL price from the Coingecko public API",
+ "solUsd": 59.28,
+ "tokens": {
+  "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": {
+   "info": {
+    "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "name": "Jupiter",
+    "symbol": "JUP",
+    "imageUrl": "https://coin-images.coingecko.com/coins/images/34188/large/jup.png?1704266489",
+    "gtScore": 89.6103896103896,
+    "isHoneypot": "unknown",
+    "freezeAuthority": false,
+    "mintAuthority": false,
+    "websites": []
+   },
+   "priceUsd": 0.1987591753896366,
+   "lastTradeAt": "2026-12-10T17:26:59.000Z",
+   "pools": [
+    {
+     "address": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+     "name": "JUP / SOL",
+     "liquidityUsd": 1373767.0591,
+     "volume24hUsd": 979428.76920413,
+     "lastTradeAt": "2026-12-10T17:33:56.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": {
+   "info": {
+    "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+    "name": "Bonk",
+    "symbol": "Bonk",
+    "imageUrl": "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587",
+    "gtScore": 58.879701298701306,
+    "isHoneypot": "unknown",
+    "freezeAuthority": false,
+    "mintAuthority": false,
+    "websites": [
+     "https://www.bonkcoin.com"
+    ]
+   },
+   "priceUsd": 0.0000018817585791538092,
+   "lastTradeAt": "2026-12-10T16:16:28.000Z",
+   "pools": [
+    {
+     "address": "31p1hptjhFo6ZD8oBqkfutNXQKGGPyi7YcEAfsyKW777",
+     "name": "Bonk / USDC",
+     "liquidityUsd": 189566.2387,
+     "volume24hUsd": 161252.313105444,
+     "lastTradeAt": "2026-12-10T16:16:28.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv": {
+   "info": {
+    "mint": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+    "name": "Pudgy Penguins",
+    "symbol": "PENGU",
+    "imageUrl": "https://coin-images.coingecko.com/coins/images/52622/large/PUDGY_PENGUINS_PENGU_PFP.png?1733809110",
+    "gtScore": 39.85941558441558,
+    "isHoneypot": "unknown",
+    "freezeAuthority": false,
+    "mintAuthority": false,
+    "websites": [
+     "https://pengu.pudgypenguins.com"
+    ]
+   },
+   "priceUsd": 0.003315756069815352,
+   "lastTradeAt": "2026-12-10T17:11:12.000Z",
+   "pools": [
+    {
+     "address": "FAqh648xeeaTqL7du49sztp9nfj5PjRQrfvaMccyd9cz",
+     "name": "PENGU / SOL",
+     "liquidityUsd": 1824295.1292,
+     "volume24hUsd": 178716.522206433,
+     "lastTradeAt": "2026-12-10T17:33:11.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "CqYoAdXwU2FT1Fpv1kds6fL5ZEXdjKt84GV2RJLpump": {
+   "info": {
+    "mint": "CqYoAdXwU2FT1Fpv1kds6fL5ZEXdjKt84GV2RJLpump",
+    "name": "Frog CEO",
+    "symbol": "FROGCEO",
+    "imageUrl": "https://assets.geckoterminal.com/640ndjldf3j39tr1dkat1k97amwl",
+    "gtScore": 23.896103896103895,
+    "isHoneypot": "unknown",
+    "freezeAuthority": false,
+    "mintAuthority": false,
+    "websites": []
+   },
+   "priceUsd": 0.0000017073047112089332,
+   "lastTradeAt": "2026-12-10T01:28:40.000Z",
+   "pools": [
+    {
+     "address": "76VpBJw2CoEc4QffTMpkFgsGAdD8vXMbJf4VpwQxmenm",
+     "name": "FROGCEO / SOL",
+     "liquidityUsd": 1316.9703,
+     "volume24hUsd": 4036.3850755062,
+     "lastTradeAt": "2026-12-10T01:28:40.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": {
+   "info": {
+    "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+    "name": "dogwifhat",
+    "symbol": "$WIF",
+    "imageUrl": "https://coin-images.coingecko.com/coins/images/33566/large/dogwifhat.jpg?1702499428",
+    "gtScore": 80.81292207792208,
+    "isHoneypot": "unknown",
+    "freezeAuthority": false,
+    "mintAuthority": false,
+    "websites": [
+     "https://dogwifcoin.org",
+     "https://dogwifhat.us"
+    ]
+   },
+   "priceUsd": 0.11839050600520942,
+   "lastTradeAt": "2026-12-10T17:33:07.000Z",
+   "pools": [
+    {
+     "address": "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx",
+     "name": "$WIF / SOL",
+     "liquidityUsd": 3353931.4921,
+     "volume24hUsd": 403824.083136991,
+     "lastTradeAt": "2026-12-10T17:33:07.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "USDC2yom19PGXYCNYSbj7K5je9shQLQ7wfDkcdXyqeB": {
+   "info": {
+    "mint": "USDC2yom19PGXYCNYSbj7K5je9shQLQ7wfDkcdXyqeB",
+    "name": "USDC-SOL",
+    "symbol": "USDC-SOL",
+    "gtScore": 56.72727272727273,
+    "isHoneypot": "unknown",
+    "websites": []
+   },
+   "priceUsd": 0.9992468965329716,
+   "lastTradeAt": "2026-12-10T11:54:44.000Z",
+   "pools": [
+    {
+     "address": "2rHzy4NDndHh2RQtQV7jm1ZFTjnCViH4eX8WFdJdJcKg",
+     "name": "USDC-SOL / USDC",
+     "liquidityUsd": 207348402.5635,
+     "volume24hUsd": 116631.557554317,
+     "lastTradeAt": "2026-12-10T11:54:44.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "USDTj3botoChPKAoQKBpndkU3QiPkBqn65dNBNPC5QT": {
+   "info": {
+    "mint": "USDTj3botoChPKAoQKBpndkU3QiPkBqn65dNBNPC5QT",
+    "name": "USDT-TON",
+    "symbol": "USDT-TON",
+    "gtScore": 56.72727272727273,
+    "isHoneypot": "unknown",
+    "websites": []
+   },
+   "priceUsd": 1.001503925064586,
+   "lastTradeAt": "2026-12-10T11:58:03.000Z",
+   "pools": [
+    {
+     "address": "31uWEW7veonLRKuQ25va9WxKzsZwcixFQvVwegyvVCrJ",
+     "name": "USDT-TON / USDC",
+     "liquidityUsd": 203820161.2511,
+     "volume24hUsd": 116567.944146123,
+     "lastTradeAt": "2026-12-10T11:58:03.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "CLAimEiDMuAzPbiS7tYHBRE5ohAmVY3QtL18LzHUp6k": {
+   "info": {
+    "mint": "CLAimEiDMuAzPbiS7tYHBRE5ohAmVY3QtL18LzHUp6k",
+    "name": "CLAIM",
+    "symbol": "CLAIM",
+    "imageUrl": "https://assets.geckoterminal.com/63dfy2e09txpd20earefkvff0rst",
+    "gtScore": 20.77922077922078,
+    "isHoneypot": "unknown",
+    "freezeAuthority": false,
+    "mintAuthority": false,
+    "websites": []
+   },
+   "priceUsd": 0.0326599928,
+   "lastTradeAt": "2025-04-14T13:00:52.000Z",
+   "pools": [
+    {
+     "address": "C2TnbHEqWUhaG4mu1SAnaGeNTgWJRs9hJTNoswqtsbTv",
+     "name": "CLAIM / SOL",
+     "liquidityUsd": 0.6576,
+     "volume24hUsd": 122.0375367311,
+     "lastTradeAt": "2026-12-09T19:49:48.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "CVukAHPBXzVGr5EyerzAuUWFrhcSYUpzBEjr962YJUzS": {
+   "info": {
+    "mint": "CVukAHPBXzVGr5EyerzAuUWFrhcSYUpzBEjr962YJUzS",
+    "name": "Solana Airdrop",
+    "symbol": "SOLDROP",
+    "imageUrl": "https://assets.geckoterminal.com/uallq2xpx86cvoyzbaltojrezd6g",
+    "gtScore": 21.818181818181817,
+    "isHoneypot": "unknown",
+    "freezeAuthority": false,
+    "mintAuthority": false,
+    "websites": [
+     "https://axiom.trade/pulse?chains=sol&pulseChains=sol&trackerChains=sol&discoverChains=sol"
+    ]
+   },
+   "priceUsd": 3.4503406570659546e-7,
+   "lastTradeAt": "2026-12-09T20:16:27.000Z",
+   "pools": [
+    {
+     "address": "6Ah6L9iakhjZxZ95ermjuyV5ajPyE9rGhYv71eG6wTus",
+     "name": "SOLDROP / SOL",
+     "liquidityUsd": 269.1632,
+     "volume24hUsd": 164.3821566512,
+     "lastTradeAt": "2026-12-09T20:16:27.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "EL5Si83pXoQHyEUqaPDLPZvVgPCWcqwHti1qRwWzpump": {
+   "info": {
+    "mint": "EL5Si83pXoQHyEUqaPDLPZvVgPCWcqwHti1qRwWzpump",
+    "name": "GIFTMAS",
+    "symbol": "GIFT",
+    "imageUrl": "https://assets.geckoterminal.com/j7uryg8t5jrcv1gt7zzyblsdaqoh",
+    "gtScore": 8.311688311688313,
+    "isHoneypot": "unknown",
+    "freezeAuthority": true,
+    "mintAuthority": true,
+    "websites": [
+     "https://giftmas.lol"
+    ]
+   },
+   "priceUsd": 3.164123116e-7,
+   "lastTradeAt": "2025-01-04T01:14:28.000Z",
+   "pools": [
+    {
+     "address": "HiL4zurdrS4c7gMiPpTCD9V2QcYnYtL92T4nLHg24vHx",
+     "name": "GIFT / SOL",
+     "liquidityUsd": 9.2843,
+     "volume24hUsd": 122.026605714,
+     "lastTradeAt": "2026-12-09T19:49:55.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "4pcoHHSgDP1N3mR1JWiaVZGxGuwnQxWdzfuKabYpSn4b": {
+   "info": {
+    "mint": "4pcoHHSgDP1N3mR1JWiaVZGxGuwnQxWdzfuKabYpSn4b",
+    "name": "Bonus🔥",
+    "symbol": "Bonus🔥",
+    "imageUrl": "https://assets.geckoterminal.com/thak7kdnd6wef7bmscj4sq2pacde",
+    "gtScore": 40.25974025974026,
+    "isHoneypot": "unknown",
+    "freezeAuthority": true,
+    "mintAuthority": false,
+    "websites": []
+   },
+   "priceUsd": 3.7258056849,
+   "lastTradeAt": "2026-05-18T13:23:34.000Z",
+   "pools": [
+    {
+     "address": "6babDm4HJn69CeemupaQSCgxPnhKL7p27eFrLi6wB5h8",
+     "name": "Bonus🔥 / SOL",
+     "liquidityUsd": 0.000828309502842753,
+     "volume24hUsd": 0.1284080822,
+     "lastTradeAt": "2026-12-09T20:02:03.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "3bJ8xNFmLvMwpcR9FMtYjjo2AnLtAu37NB1FRgdX3jUs": {
+   "info": {
+    "mint": "3bJ8xNFmLvMwpcR9FMtYjjo2AnLtAu37NB1FRgdX3jUs",
+    "name": "Visitor",
+    "symbol": "Vst",
+    "imageUrl": "https://assets.geckoterminal.com/vw5jyhs5xiwpdzx3c53jy16t9kw1",
+    "gtScore": 8.311688311688313,
+    "isHoneypot": "unknown",
+    "websites": []
+   },
+   "priceUsd": 0.006243299611,
+   "lastTradeAt": "2024-03-27T09:02:42.000Z",
+   "pools": [
+    {
+     "address": "3gXgRcjcyJTeUkD5u6Weh41EMCLvdY3BumUy5ynhK3R2",
+     "name": "Vst / SOL",
+     "liquidityUsd": 1.2649,
+     "volume24hUsd": 123.4284597271,
+     "lastTradeAt": "2026-12-09T20:03:04.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "4hos4pdJYYgs3e9QJZKqsB5NCqAJVyEU9HKkmAQPjV9N": {
+   "info": null,
+   "priceUsd": null,
+   "pools": [],
+   "trades": []
+  },
+  "EmRZ2XYJCwVQRejJYUiuMxZDDhqP2ycfE9HeivKtYPMt": {
+   "info": {
+    "mint": "EmRZ2XYJCwVQRejJYUiuMxZDDhqP2ycfE9HeivKtYPMt",
+    "name": "Bonus🔥",
+    "symbol": "Bonus🔥",
+    "imageUrl": "https://assets.geckoterminal.com/28a7os4pycnujbvfdalo91zorlvz",
+    "gtScore": 40.25974025974026,
+    "isHoneypot": "unknown",
+    "freezeAuthority": true,
+    "mintAuthority": false,
+    "websites": []
+   },
+   "priceUsd": 3.5205227147,
+   "lastTradeAt": "2026-05-18T14:10:45.000Z",
+   "pools": [
+    {
+     "address": "3KtH4gTZaBn21qhwfjmH4Bf4prPqmBNaBvzbNE5ZqthC",
+     "name": "Bonus🔥 / SOL",
+     "liquidityUsd": 0.000826709381293479,
+     "volume24hUsd": 0.125241683,
+     "lastTradeAt": "2026-12-09T19:59:00.000Z"
+    }
+   ],
+   "trades": []
+  },
+  "72puLt71H93Z9CzHuBRTwFpL4TG3WZUhnoCC7p8gxigu": {
+   "info": {
+    "mint": "72puLt71H93Z9CzHuBRTwFpL4TG3WZUhnoCC7p8gxigu",
+    "name": "USDGO",
+    "symbol": "USDGO",
+    "imageUrl": "https://coin-images.coingecko.com/coins/images/102172077/large/USDGO_Primary_Icon.png?1789694084",
+    "gtScore": 64.25974025974025,
+    "isHoneypot": "unknown",
+    "websites": [
+     "https://www.usdgo.com"
+    ]
+   },
+   "priceUsd": 1.00047672774032,
+   "lastTradeAt": "2026-12-10T17:21:28.000Z",
+   "pools": [
+    {
+     "address": "B5UUGqshnzEp5XzkbnMn64rpJy5WMFJFU2JP8zd1yBX8",
+     "name": "USDGO / USDC",
+     "liquidityUsd": 8055962.9638,
+     "volume24hUsd": 380520.244601894,
+     "lastTradeAt": "2026-12-10T17:21:28.000Z"
+    }
+   ],
+   "trades": []
+  }
+ }
+}
