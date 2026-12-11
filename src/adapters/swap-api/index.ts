@@ -21,10 +21,12 @@ export function createSwapApi(baseUrl = ""): SwapQuoter {
           const { quote } = (await response.json()) as { quote: SellQuoteJson | null };
           return quote && quoteFromJson(quote);
         }
+        // The route answers a rate limit with 429 and Retry-After, like the market-data routes.
+        const rateLimited = response.status === 429;
         const retryAfter = Number(response.headers.get("retry-after"));
-        if (response.status !== 503 || !Number.isFinite(retryAfter) || attempt >= MAX_ATTEMPTS) {
+        if (!rateLimited || !Number.isFinite(retryAfter) || attempt >= MAX_ATTEMPTS) {
           const body = (await response.json().catch(() => null)) as { error?: string } | null;
-          if (response.status === 503 && Number.isFinite(retryAfter)) throw new RateLimitedError(body?.error ?? "Sale prices are busy");
+          if (rateLimited) throw new RateLimitedError(body?.error ?? "Sale prices are busy");
           throw new QuoteUnavailableError(body?.error ?? `Sale price request failed (${response.status})`);
         }
         await new Promise((resolve) => setTimeout(resolve, Math.min(retryAfter, MAX_WAIT_SECONDS) * 1000));

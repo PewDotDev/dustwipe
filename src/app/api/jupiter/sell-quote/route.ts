@@ -5,8 +5,8 @@ import { isMint } from "../../coingecko/respond";
 const MAX_U64 = 2n ** 64n - 1n;
 
 /**
- * GET ?owner=&mint=&amount=[&fresh=1] → { quote } (null when nobody will buy it), 503 + Retry-After
- * when rate limited. `fresh=1` skips the cache, for a Sell about to be signed.
+ * GET ?owner=&mint=&amount=[&fresh=1] → { quote } (null when nobody will buy it), 429 + Retry-After
+ * when rate limited (as the Coingecko routes answer). `fresh=1` skips the cache, for a Sell about to be signed.
  */
 export async function GET(request: NextRequest) {
   await connection();
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       const retryAfter = message.slice(RATE_LIMITED.length);
       return Response.json(
         { error: "Sale prices are busy, retrying shortly" },
-        { status: 503, headers: { "retry-after": retryAfter } },
+        { status: 429, headers: { "retry-after": retryAfter } },
       );
     }
     console.error("Jupiter quote failed:", message);
