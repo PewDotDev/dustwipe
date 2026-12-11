@@ -42,6 +42,6 @@ next-env.d.ts
 !.env.example
 
 # local agent tooling (Coingecko skill, MCP servers): installed per machine, never committed
-.claude/
-.agents/
+.claude
+.agents
 skills-lock.json
