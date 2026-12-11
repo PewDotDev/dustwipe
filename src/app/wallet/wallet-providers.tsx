@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
 import type { Adapter, WalletError } from "@solana/wallet-adapter-base";
 import {
@@ -25,13 +25,29 @@ if (typeof window !== "undefined" && !mwaRegistered) {
   });
 }
 
+/** The last wallet error (a refused or failed connect), until it is dismissed. */
+const WalletErrorContext = createContext<{ error?: WalletError; dismiss: () => void }>({ dismiss: () => {} });
+
+export function useWalletError() {
+  return useContext(WalletErrorContext);
+}
+
 export function WalletProviders({ children }: { children: ReactNode }) {
   // Empty: Phantom, Solflare, Backpack and MWA all arrive through Wallet Standard.
   const wallets = useMemo<Adapter[]>(() => [], []);
+  const [error, setError] = useState<WalletError>();
+  const walletError = useMemo(() => ({ error, dismiss: () => setError(undefined) }), [error]);
   return (
     <ConnectionProvider endpoint={RPC_URL} config={{ commitment: "confirmed" }}>
-      <WalletProvider wallets={wallets} autoConnect onError={(error: WalletError) => console.error(error)}>
-        {children}
+      <WalletProvider
+        wallets={wallets}
+        autoConnect
+        onError={(error: WalletError) => {
+          console.error(error);
+          setError(error);
+        }}
+      >
+        <WalletErrorContext.Provider value={walletError}>{children}</WalletErrorContext.Provider>
       </WalletProvider>
     </ConnectionProvider>
   );

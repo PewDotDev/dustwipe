@@ -25,7 +25,7 @@ import {
 } from "./approve";
 import { ResultsScreen } from "./results-screen";
 import { CATEGORY_BADGES, displaySymbol, formatSol, formatUsd } from "../holding-card";
-import { Attribution } from "../attribution";
+import { CoingeckoCredit, GeckoTerminalCredit, JupiterCredit } from "../attribution";
 import { ChangeHowSheet, type HowChoice } from "../deck/change-how-sheet";
 import { ChevronIcon, WarningIcon } from "../deck/icons";
 
@@ -161,6 +161,9 @@ export function ReviewScreen({
           +{formatSol(totals.youGetBackLamports)} SOL
         </p>
         <p className="text-sm text-muted tabular-nums">≈ {formatUsd(totals.youGetBackUsd)}</p>
+        <p className="text-xs text-muted">
+          <CoingeckoCredit />
+        </p>
         {unsettled > 0 && (
           <p className="mt-1 text-xs text-muted" aria-live="polite">
             Plus {unsettled} {unsettled === 1 ? "token" : "tokens"} still checking sale price
@@ -279,7 +282,9 @@ export function ReviewScreen({
           </button>
         )}
       </div>
-      <Attribution />
+      <p className="text-xs text-muted">
+        <GeckoTerminalCredit /> · <JupiterCredit>Sale prices from Jupiter</JupiterCredit>
+      </p>
 
       <AnimatePresence>
         {editing && (

@@ -4,6 +4,7 @@ import { useEffect, useReducer, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import {
   applyQueueEvent,
+  describeProblem,
   removeOutcome,
   settleRemoves,
   startQueue,
@@ -17,7 +18,8 @@ import {
 import type { Chain } from "@/adapters/chain";
 import { useConfirmedCards } from "../use-confirmed-cards";
 import { HoldingCard, displaySymbol, formatSol, formatUsd, lamportsToUsd } from "../holding-card";
-import { Attribution } from "../attribution";
+import { CoingeckoCredit } from "../attribution";
+import { ProblemNotice } from "../problem-notice";
 import { KeepIcon, LockIcon, RemoveIcon, UndoIcon, WarningIcon } from "./icons";
 import { ChangeHowSheet, type HowChoice } from "./change-how-sheet";
 import { ConfirmRemoveDialog } from "./confirm-remove-dialog";
@@ -66,7 +68,7 @@ export function SwipeDeck({
   const onScreenIndex = onScreenAccount
     ? view.cards.findIndex((card) => card.account === onScreenAccount)
     : view.cards.length;
-  const { cards: confirmedCards } = useConfirmedCards(view, { owner, quoter, onScreen: onScreenIndex });
+  const { cards: confirmedCards, failed: quoteFailures, retry: retryQuote } = useConfirmedCards(view, { owner, quoter, onScreen: onScreenIndex });
   // Removes settled for the review screen, by token account.
   const [settled, setSettled] = useState<ReadonlyMap<string, Card>>(new Map());
   const cards = confirmedCards.map((card) => (card.category?.provisional && settled.get(card.account)) || card);
@@ -186,7 +188,7 @@ export function SwipeDeck({
           className="relative min-h-[26rem] flex-1 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-4 focus-visible:ring-offset-background lg:h-[30rem] lg:flex-none"
         >
           {next && (
-            <div aria-hidden className="absolute inset-0 translate-y-3 scale-95 opacity-60">
+            <div aria-hidden inert className="absolute inset-0 translate-y-3 scale-95 opacity-60">
               <HoldingCard card={next} />
             </div>
           )}
@@ -212,13 +214,21 @@ export function SwipeDeck({
                 removeStamp={<RemoveStamp card={top} />}
                 keepStamp={<Stamp tone="keep" label="KEEP" lines={["Left untouched in your wallet"]} />}
               >
-                <HoldingCard card={top} onChangeHow={top.keepOnly ? undefined : () => setChangingHow(top)} />
+                <HoldingCard
+                  card={top}
+                  onChangeHow={top.keepOnly ? undefined : () => setChangingHow(top)}
+                  quoteFailed={quoteFailures.has(top.account)}
+                />
               </Swipeable>
             ) : (
               <DoneCard key="done" summary={summary} solUsd={view.solUsd} onReview={() => void review()} />
             )}
           </AnimatePresence>
         </div>
+
+        {top && !pile && quoteFailures.has(top.account) && (
+          <ProblemNotice compact problem={describeProblem(quoteFailures.get(top.account))} onRetry={() => retryQuote(top.account)} />
+        )}
 
         <div className="flex items-center justify-center gap-6">
           <button
@@ -259,7 +269,6 @@ export function SwipeDeck({
             Review what you have so far
           </button>
         )}
-        <Attribution />
       </div>
 
       <TotalsPanel view={view} cards={cards} summary={summary} onReview={() => void review()} />
@@ -499,9 +508,7 @@ function Progress({ summary, solUsd }: { summary: QueueSummary; solUsd: number }
         </p>
         <p className="text-xs text-muted tabular-nums">
           ≈ {formatUsd(lamportsToUsd(summary.backSoFarLamports, solUsd))} ·{" "}
-          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-            Data provided by Coingecko
-          </a>
+          <CoingeckoCredit />
         </p>
       </div>
     </header>

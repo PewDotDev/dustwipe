@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Card, JunkPile } from "@/engine";
 import { CATEGORY_BADGES, displaySymbol, formatSol, formatUsd, lamportsToUsd } from "../holding-card";
+import { GeckoTerminalCredit } from "../attribution";
 import { ChevronIcon, PileIcon, SplitIcon } from "./icons";
 
 /** "N tokens · X dead · Y scam · Burn all +Z SOL" */
@@ -97,6 +98,9 @@ export function JunkPileCard({
           <SplitIcon className="h-4 w-4" /> Review one by one
         </button>
       )}
+      <p className={`text-xs text-muted ${onReview ? "" : "mt-auto"}`}>
+        <GeckoTerminalCredit />
+      </p>
     </div>
   );
 }

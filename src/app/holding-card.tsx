@@ -1,5 +1,6 @@
 import { removeOutcome, type Card, type CategoryName } from "@/engine";
 import { ChevronIcon } from "./deck/icons";
+import { GeckoTerminalCredit, JupiterCredit } from "./attribution";
 
 /** Badge text and colour per Category (blue = sell, orange = burn, pink = scam, grey = keep). */
 export const CATEGORY_BADGES: Record<CategoryName, { label: string; className: string }> = {
@@ -16,7 +17,16 @@ const CHECKING = "Checking sale price…";
  * The face of one card: token, Category badge, balance, reason line and what each Action returns.
  * With `onChangeHow`, the action line is a button that opens the change-how sheet.
  */
-export function HoldingCard({ card, onChangeHow }: { card: Card; onChangeHow?: () => void }) {
+export function HoldingCard({
+  card,
+  onChangeHow,
+  quoteFailed = false,
+}: {
+  card: Card;
+  onChangeHow?: () => void;
+  /** The sale price couldn't be fetched: say so instead of "Checking sale price…". */
+  quoteFailed?: boolean;
+}) {
   const symbol = displaySymbol(card);
   const name = card.name === card.mint ? "Unknown token" : card.name;
   const badge = card.category && CATEGORY_BADGES[card.category.name];
@@ -48,9 +58,12 @@ export function HoldingCard({ card, onChangeHow }: { card: Card; onChangeHow?: (
       <p className="text-lg tabular-nums">
         {card.balance} <span className="text-muted">{symbol}</span>
       </p>
-      <p className="text-base leading-relaxed">{card.reason}</p>
+      <p className="text-base leading-relaxed">
+        {quoteFailed && card.reason.endsWith(CHECKING) ? card.reason.slice(0, -CHECKING.length).trim() : card.reason}
+      </p>
       <div className="mt-auto flex flex-col gap-1 text-sm">
-        {checking && !card.reason.endsWith(CHECKING) && (
+        {checking && quoteFailed && <p className="text-rose-200">Couldn&apos;t check the sale price yet.</p>}
+        {checking && !quoteFailed && !card.reason.endsWith(CHECKING) && (
           <p className="flex items-center gap-2 text-muted" aria-live="polite">
             <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-muted" />
             {CHECKING}
@@ -67,14 +80,15 @@ export function HoldingCard({ card, onChangeHow }: { card: Card; onChangeHow?: (
           <p className="text-xs text-muted tabular-nums">≈ {formatUsd(card.sale.realSaleValueUsd)} if sold</p>
         )}
         {onChangeHow && !card.keepOnly && <ActionLine card={card} onClick={onChangeHow} />}
-        {card.market.priceSource === "jupiter" && (
-          <p className="text-xs text-muted">
-            Price from{" "}
-            <a href="https://jup.ag" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-              Jupiter
-            </a>
-          </p>
-        )}
+        <p className="text-xs text-muted">
+          <GeckoTerminalCredit />
+          {card.sale?.quote && (
+            <>
+              {" · "}
+              <JupiterCredit>{card.market.priceSource === "jupiter" ? "Price and sale price from Jupiter" : "Sale price from Jupiter"}</JupiterCredit>
+            </>
+          )}
+        </p>
       </div>
     </div>
   );

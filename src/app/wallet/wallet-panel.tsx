@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { buildCards, type CleanupView } from "@/engine";
+import { buildCards, describeProblem, emptyState, type CleanupView } from "@/engine";
 import { createRpcWalletReader } from "@/adapters/rpc/wallet-reader";
 import { createMarketApi } from "@/adapters/market-api";
 import { createSwapApi } from "@/adapters/swap-api";
@@ -11,18 +11,38 @@ import { shortAddress } from "../holding-card";
 import { RPC_URL } from "../rpc";
 import { DeckSkeleton, SwipeDeck } from "../deck/swipe-deck";
 import { ConnectWallet, useMounted } from "./connect-wallet";
+import { useWalletError } from "./wallet-providers";
+import { EmptyNotice, ProblemNotice } from "../problem-notice";
 
 const quoter = createSwapApi();
 
 /** Connect options until a wallet is connected, then that wallet's holdings. */
 export function WalletPanel() {
   const mounted = useMounted();
-  const { publicKey, disconnect } = useWallet();
+  const { publicKey, disconnect, wallet, connect } = useWallet();
+  const { error: walletError, dismiss } = useWalletError();
 
   if (!mounted) return <div aria-hidden className="mx-auto h-12 w-full max-w-md animate-pulse rounded-xl bg-surface" />;
   if (!publicKey) {
     return (
-      <div className="mx-auto w-full max-w-md">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <h2 className="font-heading text-xl font-semibold">Clean up your Solana wallet</h2>
+          <p className="text-sm text-muted">
+            Connect a wallet to go through its tokens one card at a time: each one explained in plain words, with
+            what you&apos;d get back for removing it. Nothing changes in your wallet until you approve at the end.
+          </p>
+        </div>
+        {walletError && (
+          <ProblemNotice
+            compact
+            problem={describeProblem(walletError)}
+            onRetry={() => {
+              dismiss();
+              if (wallet) connect().catch(() => {});
+            }}
+          />
+        )}
         <ConnectWallet />
       </div>
     );
@@ -44,10 +64,11 @@ export function WalletPanel() {
   );
 }
 
-type Reading = { status: "loading" } | { status: "error"; message: string } | { status: "done"; view: CleanupView };
+type Reading = { status: "loading" } | { status: "error"; error: unknown } | { status: "done"; view: CleanupView };
 
 function WalletHoldings({ owner }: { owner: string }) {
   const [reading, setReading] = useState<Reading>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
   const { connection } = useConnection();
   const { signAllTransactions, sendTransaction } = useWallet();
   const chain = useMemo(
@@ -60,21 +81,24 @@ function WalletHoldings({ owner }: { owner: string }) {
     let cancelled = false;
     buildCards({ owner, wallet: createRpcWalletReader(RPC_URL), market: createMarketApi() }).then(
       (view) => !cancelled && setReading({ status: "done", view }),
-      (error: unknown) =>
-        !cancelled &&
-        setReading({ status: "error", message: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) => {
+        console.error(error);
+        if (!cancelled) setReading({ status: "error", error });
+      },
     );
     return () => {
       cancelled = true;
     };
-  }, [owner]);
+  }, [owner, attempt]);
+
+  function retry() {
+    setReading({ status: "loading" });
+    setAttempt((n) => n + 1);
+  }
 
   if (reading.status === "loading") return <DeckSkeleton />;
-  if (reading.status === "error") {
-    return <p className="text-muted">Couldn&apos;t read your wallet. Please try again. ({reading.message})</p>;
-  }
-  if (reading.view.cards.length === 0 && reading.view.emptyAccounts.length === 0) {
-    return <p className="text-muted">Nothing to clean up here.</p>;
-  }
+  if (reading.status === "error") return <ProblemNotice problem={describeProblem(reading.error)} onRetry={retry} />;
+  const empty = emptyState(reading.view);
+  if (empty) return <EmptyNotice {...empty} />;
   return <SwipeDeck view={reading.view} owner={owner} quoter={quoter} chain={chain} fees={fees} />;
 }
