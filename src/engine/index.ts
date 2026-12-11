@@ -457,8 +457,9 @@ function provisional(marketValueUsd: number, solUsd: number): Verdict {
       : marketValueUsd > extraSellFeeUsd
         ? "sellable"
         : "dust";
-  const worth = marketValueUsd < CARD_RULES.smallestUsdShown ? `less than ${formatUsd(CARD_RULES.smallestUsdShown)}` : `about ${formatUsd(marketValueUsd)}`;
-  return { category: { name, provisional: true }, reason: `Worth ${worth} at today's price. Checking sale price…` };
+  const amount =
+    marketValueUsd < CARD_RULES.smallestUsdShown ? `Less than ${formatUsd(CARD_RULES.smallestUsdShown)}` : `About ${formatUsd(marketValueUsd)}`;
+  return { category: { name, provisional: true }, reason: `${amount} at today's market price. Checking sale price…` };
 }
 
 const LAMPORTS_PER_SOL = 1_000_000_000;
@@ -715,12 +716,12 @@ export function removeOptions(card: Card): RemoveOption[] {
   ];
 }
 
-export interface QueuedItem {
+export interface QueuedCard {
   account: Address;
   /** The card as it is now (it may have changed since the swipe, when its quote arrived). */
   card: Card;
   action: "keep" | RemoveOutcome["action"];
-  /** SOL this item brings back, rent included; 0 for Keep. */
+  /** SOL this card brings back, rent included; 0 for Keep. */
   backLamports: bigint;
 }
 
@@ -735,7 +736,7 @@ export interface QueueSummary {
   /** The token account of the next individual card; undefined once every card is decided. */
   onScreen?: Address;
   /** Every decision so far, in the order the cards were decided. */
-  queue: QueuedItem[];
+  queue: QueuedCard[];
 }
 
 /**
@@ -745,7 +746,7 @@ export interface QueueSummary {
 export function summariseQueue(state: QueueState, cards: readonly Card[]): QueueSummary {
   const byAccount = new Map(cards.map((card) => [card.account, card]));
   const decided = decisions(state);
-  const queue: QueuedItem[] = [];
+  const queue: QueuedCard[] = [];
   for (const { account, intent, how } of decided.values()) {
     const card = byAccount.get(account);
     if (!card) continue;
@@ -770,7 +771,7 @@ export function summariseQueue(state: QueueState, cards: readonly Card[]): Queue
 // The review screen: the whole plan, what it gets back, and the transactions to approve
 
 /** One queued holding on the review screen. */
-export interface ReviewItem {
+export interface ReviewCard {
   account: Address;
   /** The card as it is now. */
   card: Card;
@@ -779,7 +780,7 @@ export interface ReviewItem {
 }
 
 export interface ReviewRow {
-  items: ReviewItem[];
+  items: ReviewCard[];
   /** The row's total before network fees, in lamports. */
   backLamports: bigint;
 }
@@ -796,7 +797,7 @@ export interface Review {
   /** "Can't remove N": Frozen holdings and holdings whose token rules block removing them. */
   cantRemove: { cards: Card[]; count: number };
   /** Removes still waiting for the quote that settles them to Sell or Burn & reclaim. */
-  unsettled: ReviewItem[];
+  unsettled: ReviewCard[];
 }
 
 /**
@@ -806,9 +807,9 @@ export interface Review {
  */
 export function reviewQueue(state: QueueState, view: CleanupView, cards: readonly Card[]): Review {
   const decided = decisions(state);
-  const sell: ReviewItem[] = [];
-  const burnAndReclaim: ReviewItem[] = [];
-  const unsettled: ReviewItem[] = [];
+  const sell: ReviewCard[] = [];
+  const burnAndReclaim: ReviewCard[] = [];
+  const unsettled: ReviewCard[] = [];
   const keep: Card[] = [];
   const cantRemove: Card[] = [];
   const byAccount = new Map(cards.map((card) => [card.account, card]));

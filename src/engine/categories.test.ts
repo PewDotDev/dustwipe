@@ -230,14 +230,14 @@ describe("Provisional categories for every other priced holding", () => {
     // 10 tokens at $0.50
     expect(await verdict("FiveDollarMint", healthyToken("FiveDollarMint", { priceUsd: 0.5 }))).toEqual({
       category: { name: "sellable", provisional: true },
-      reason: "Worth about $5 at today's price. Checking sale price…",
+      reason: "About $5 at today's market price. Checking sale price…",
     });
   });
 
-  it("a holding worth over $50 at today's price is provisionally Worth keeping", async () => {
+  it("a holding priced over $50 at today's market price is provisionally Worth keeping", async () => {
     expect(await verdict("RichMint", healthyToken("RichMint", { priceUsd: 12.5 }))).toEqual({
       category: { name: "worth-keeping", provisional: true },
-      reason: "Worth about $125 at today's price. Checking sale price…",
+      reason: "About $125 at today's market price. Checking sale price…",
     });
   });
 
@@ -245,7 +245,7 @@ describe("Provisional categories for every other priced holding", () => {
     // 10 tokens at $0.0001 = $0.001, far below a 0.000105 SOL (~$0.016) sell fee at $150/SOL
     expect(await verdict("CrumbMint", healthyToken("CrumbMint", { priceUsd: 0.0001 }))).toEqual({
       category: { name: "dust", provisional: true },
-      reason: "Worth less than $0.01 at today's price. Checking sale price…",
+      reason: "Less than $0.01 at today's market price. Checking sale price…",
     });
   });
 

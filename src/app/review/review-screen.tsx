@@ -10,7 +10,7 @@ import {
   type PriorityFees,
   type QueueState,
   type Review,
-  type ReviewItem,
+  type ReviewCard,
   type SwapQuoter,
   approveTransactions,
   prepareTransactions,
@@ -338,7 +338,7 @@ function ItemsRow({
   label: string;
   value: string;
   tone?: string;
-  items: ReviewItem[];
+  items: ReviewCard[];
   onEdit?: (card: Card) => void;
   note?: string;
   children?: React.ReactNode;

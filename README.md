@@ -53,7 +53,7 @@ Every call goes through Dustwipe's own server routes (`src/app/api/coingecko/*`)
 
 | Endpoint | What it drives in the UI |
 |---|---|
-| `GET /onchain/simple/networks/solana/token_price/{addresses}?include_inactive_source=true` (up to 100 mints per call) | Each token's USD price and last trade time: the market value used to order cards before quotes arrive, the "Worth about $X at today's price" reason lines, and the **Dead** rule "no trade in 30+ days". |
+| `GET /onchain/simple/networks/solana/token_price/{addresses}?include_inactive_source=true` (up to 100 mints per call) | Each token's USD price and last trade time: the market value used to order cards before quotes arrive, the "About $X at today's market price" reason lines, and the **Dead** rule "no trade in 30+ days". |
 | `GET /onchain/networks/solana/tokens/multi/{addresses}?include=top_pools&include_inactive_source=true` (up to 50 per call) | Each token's top pool and its liquidity: the **Dead** rules "no pool" and "less than $500 on offer" (reason line: "…too little for anyone to buy yours"), and part of the **Scam** rule (freeze authority on and no pool). |
 | `GET /onchain/networks/solana/tokens/{address}/info` (one per token) | Name, symbol and logo on the card; `gt_score`, `is_honeypot` and freeze authority for the **Scam** category ("Selling disabled for your safety"). |
 | `GET /onchain/networks/solana/tokens/{address}/trades?trading_period=30d` | The last trade time when neither the price nor the pool data has one (the 30-day Dead rule). |
