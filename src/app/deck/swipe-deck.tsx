@@ -551,18 +551,16 @@ function RemoveStamp({ card }: { card: Card }) {
 
 function Progress({ summary, solUsd }: { summary: QueueSummary; solUsd: number }) {
   return (
-    <header className="flex items-end justify-between gap-4 lg:flex-col lg:items-center lg:gap-2">
-      <div className="flex flex-col gap-2 lg:items-center">
-        <div aria-hidden className="flex w-40 gap-1 lg:w-auto lg:max-w-[22rem] lg:flex-wrap lg:justify-center">
-          {Array.from({ length: summary.total }, (_, i) => (
-            <span key={i} className={`h-1.5 min-w-0.5 flex-1 rounded-full lg:w-4 lg:flex-none ${i < summary.decided ? "bg-sky-300" : "bg-white/10"}`} />
-          ))}
-        </div>
-        <p className="text-sm text-muted">
-          <span className="font-heading font-semibold text-foreground tabular-nums">{summary.decided}</span> of{" "}
-          <span className="tabular-nums">{summary.total}</span>
-        </p>
+    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 lg:flex-col lg:flex-nowrap lg:items-center lg:gap-2">
+      <div aria-hidden className="order-last flex w-full gap-1 lg:order-none lg:w-auto lg:max-w-[22rem] lg:flex-wrap lg:justify-center">
+        {Array.from({ length: summary.total }, (_, i) => (
+          <span key={i} className={`h-1.5 min-w-0.5 flex-1 rounded-full lg:w-4 lg:flex-none ${i < summary.decided ? "bg-sky-300" : "bg-white/10"}`} />
+        ))}
       </div>
+      <p className="text-sm text-muted">
+        <span className="font-heading text-2xl font-semibold text-foreground tabular-nums lg:text-sm">{summary.decided}</span> of{" "}
+        <span className="tabular-nums">{summary.total}</span>
+      </p>
       {/* On desktop the tally beside the deck carries "Back so far". */}
       <div className="text-right lg:hidden">
         <p className="text-sm text-muted">
