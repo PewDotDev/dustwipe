@@ -23,6 +23,7 @@ import type {
 } from "./ports";
 
 import type { TransactionPlan } from "./transactions";
+import { fromSource, taggedWith } from "./problems";
 import { CATEGORY_RULES, IMITATION_TARGETS, LINK_DOMAINS, PROTECTED_MINTS, SCAM_WORDS } from "./config";
 
 export type * from "./ports";
@@ -153,11 +154,12 @@ export interface BuildCardsInput {
   now?: Date;
 }
 
-export async function buildCards({ owner, wallet, market, now = new Date() }: BuildCardsInput): Promise<CleanupView> {
+export async function buildCards({ owner, wallet, market: untagged, now = new Date() }: BuildCardsInput): Promise<CleanupView> {
+  const market = taggedWith("market-data", untagged);
   const protectedTokens: KeptHolding[] = [];
   const emptyAccounts: EmptyAccount[] = [];
   const cardHoldings: TokenAccount[] = [];
-  for (const account of await wallet.getTokenAccounts(owner)) {
+  for (const account of await fromSource("wallet", () => wallet.getTokenAccounts(owner))) {
     if (account.amount === 0n && !account.extensions.closeBlockers?.length) {
       emptyAccounts.push({
         account: account.address,
@@ -243,6 +245,28 @@ export async function buildCards({ owner, wallet, market, now = new Date() }: Bu
   };
 }
 
+/** What to say instead of the deck when there is nothing to decide on. */
+export interface EmptyState {
+  title: string;
+  message: string;
+}
+
+/**
+ * The empty state for a wallet with no cards and no Empty accounts to close: nothing at all, or
+ * only Protected tokens. Undefined while there is anything to swipe or close.
+ */
+export function emptyState(view: CleanupView): EmptyState | undefined {
+  if (view.cards.length > 0 || view.emptyAccounts.length > 0) return undefined;
+  const kept = view.protectedTokens.length;
+  if (kept === 0) {
+    return { title: "Nothing to clean", message: "This wallet has no tokens to remove and no empty accounts to close." };
+  }
+  return {
+    title: "Nothing to clean",
+    message: `Your wallet only holds ${kept} ${kept === 1 ? "token" : "tokens"} Dustwipe always keeps (SOL, stablecoins and major staked SOL), so there is nothing to remove.`,
+  };
+}
+
 /**
  * Junk pile material: Scam holdings, and Dead holdings with no Real sale value. A Dead verdict
  * still waiting for its quote (a token GeckoTerminal doesn't know) may yet sell, so it stays out.
@@ -286,7 +310,7 @@ export interface ConfirmCardInput {
  */
 export async function confirmCard({ owner, card, quoter, solUsd }: ConfirmCardInput): Promise<Card> {
   if (!card.category?.provisional) return card;
-  const quote = await quoter.quoteSellAll({ owner, mint: card.mint, amount: card.amount });
+  const quote = await fromSource("sale-prices", () => quoter.quoteSellAll({ owner, mint: card.mint, amount: card.amount }));
   const sale = compareSale(quote, card.rentLamports, solUsd);
   // A token GeckoTerminal knows nothing about is provisionally Dead: it stays Dead unless
   // Jupiter will buy it at a profit, and then the price shown is Jupiter's.
@@ -881,3 +905,4 @@ export function reviewTotals(review: Review, plan: TransactionPlan, solUsd: numb
 // Stage 3: the reviewed Queue -> unsigned, packed, labelled transactions (./transactions)
 
 export * from "./transactions";
+export * from "./problems";
