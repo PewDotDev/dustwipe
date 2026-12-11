@@ -20,7 +20,7 @@ export function mintsFrom(request: NextRequest): string[] | Response {
   return mints;
 }
 
-/** Runs a Coingecko lookup at request time and returns it as JSON, or a 502/503 that never leaks the key. */
+/** Runs a Coingecko lookup at request time and returns it as JSON, or a 429/502/503 that never leaks the key. */
 export async function respond(load: () => Promise<unknown>): Promise<Response> {
   await connection();
   if (!hasApiKey()) {
@@ -29,7 +29,11 @@ export async function respond(load: () => Promise<unknown>): Promise<Response> {
   try {
     return Response.json(await load());
   } catch (error) {
-    console.error("Coingecko lookup failed:", error instanceof Error ? error.message : error);
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Coingecko lookup failed:", message);
+    if (/\b429\b/.test(message)) {
+      return Response.json({ error: "Market data is busy right now" }, { status: 429, headers: { "retry-after": "60" } });
+    }
     return Response.json({ error: "Market data is unavailable right now" }, { status: 502 });
   }
 }

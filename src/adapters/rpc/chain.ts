@@ -15,7 +15,7 @@ import {
   VersionedTransaction,
   type SendOptions,
 } from "@solana/web3.js";
-import type { Address, PlannedTransaction, PriorityFees } from "@/engine";
+import { isWalletRejection, type Address, type PlannedTransaction, type PriorityFees } from "@/engine";
 import type { Chain, SendOutcome, Simulation } from "../chain";
 
 /** The parts of the wallet adapter's `useWallet()` that signing needs. */
@@ -172,8 +172,7 @@ function isExpired(error: unknown): boolean {
 }
 
 function walletReason(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  if (/reject|cancel|declin|denied/i.test(message)) return "You cancelled in your wallet. Nothing was sent.";
+  if (isWalletRejection(error)) return "You cancelled in your wallet. Nothing was sent.";
   return "Your wallet couldn't sign this. Nothing was sent.";
 }
 

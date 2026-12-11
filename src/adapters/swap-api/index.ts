@@ -3,7 +3,7 @@
  * /api/jupiter/sell-quote route. Waits and retries when Jupiter is rate limiting. A fresh quote
  * (for a transaction about to be signed) skips the route's cache.
  */
-import type { SwapQuoter } from "@/engine";
+import { RateLimitedError, type SwapQuoter } from "@/engine";
 import { quoteFromJson, type SellQuoteJson } from "@/adapters/jupiter/wire";
 
 const MAX_ATTEMPTS = 4;
@@ -24,6 +24,7 @@ export function createSwapApi(baseUrl = ""): SwapQuoter {
         const retryAfter = Number(response.headers.get("retry-after"));
         if (response.status !== 503 || !Number.isFinite(retryAfter) || attempt >= MAX_ATTEMPTS) {
           const body = (await response.json().catch(() => null)) as { error?: string } | null;
+          if (response.status === 503 && Number.isFinite(retryAfter)) throw new RateLimitedError(body?.error ?? "Sale prices are busy");
           throw new QuoteUnavailableError(body?.error ?? `Sale price request failed (${response.status})`);
         }
         await new Promise((resolve) => setTimeout(resolve, Math.min(retryAfter, MAX_WAIT_SECONDS) * 1000));

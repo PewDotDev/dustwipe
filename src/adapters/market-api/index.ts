@@ -2,7 +2,7 @@
  * Market data for the browser: implements the MarketData port by calling Dustwipe's own
  * /api/coingecko routes. The Coingecko key stays on the server; nothing here ever sees it.
  */
-import type { Address, Holder, MarketData, Pool, TokenInfo, TokenPrice, Trade } from "@/engine";
+import { RateLimitedError, type Address, type Holder, type MarketData, type Pool, type TokenInfo, type TokenPrice, type Trade } from "@/engine";
 
 /** Mints per request to our own routes (the server splits further to Coingecko's batch limits). */
 const MINTS_PER_REQUEST = 100;
@@ -14,6 +14,7 @@ export function createMarketApi(baseUrl = ""): MarketData {
     const response = await fetch(`${baseUrl}/api/coingecko${path}`);
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (response.status === 429) throw new RateLimitedError(body?.error ?? "Market data is busy right now");
       throw new MarketDataUnavailableError(body?.error ?? `Market data request failed (${response.status})`);
     }
     return (await response.json()) as T;
