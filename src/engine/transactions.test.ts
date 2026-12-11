@@ -22,7 +22,6 @@ import {
   type SwapQuoter,
   withSimulatedComputeUnits,
 } from "./index";
-import { quoteFromJson } from "../adapters/jupiter/wire";
 import { AddressLookupTableAccount, PublicKey, TransactionInstruction, TransactionMessage } from "@solana/web3.js";
 import {
   DEMO_OWNER,
@@ -312,14 +311,18 @@ const sellable = (mint: string, options: SwapOptions = {}, account: Partial<Acco
   quote: sellQuote(mint, account.address ?? accountOf(mint), BigInt(account.amount ?? "10000000"), options),
 });
 
-/** A quoter that answers fresh quotes from `quotes` and records what it was asked. */
-function recordingQuoter(quotes: Record<string, QuoteFixture | null>) {
+/** The fixture quoter answering from `quotes` (none: nobody buys), recording what it was asked. */
+function recordingQuoter(quotes: Record<string, QuoteFixture>) {
   const asked: { mint: string; fresh?: boolean }[] = [];
+  const fixture = createFixtureAdapters({
+    wallet: { owner: OWNER, tokenAccounts: [] },
+    market: { solUsd: 150, tokens: {} },
+    quotes: { quotes },
+  }).quoter;
   const quoter: SwapQuoter = {
-    async quoteSellAll({ mint, fresh }) {
-      asked.push({ mint, fresh });
-      const quote = quotes[mint];
-      return quote ? quoteFromJson(quote) : null;
+    async quoteSellAll(request) {
+      asked.push({ mint: request.mint, fresh: request.fresh });
+      return fixture.quoteSellAll(request);
     },
   };
   return { quoter, asked };
