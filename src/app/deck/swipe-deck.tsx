@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useReducer, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
+import {
+  AnimatePresence,
+  motion,
+  useIsPresent,
+  useMotionValue,
+  useMotionValueEvent,
+  useTransform,
+  type MotionValue,
+  type PanInfo,
+} from "framer-motion";
 import {
   formatUsd,
   lamportsToUsd,
@@ -21,7 +30,7 @@ import {
   type SwapQuoter,
 } from "@/engine";
 import { useConfirmedCards } from "../use-confirmed-cards";
-import { HoldingCard, displaySymbol, formatSol } from "../holding-card";
+import { CardFace, HoldingCard, displaySymbol, formatSol } from "../holding-card";
 import { CoingeckoCredit } from "../attribution";
 import { ProblemNotice } from "../problem-notice";
 import { KeepIcon, LockIcon, RemoveIcon, UndoIcon, WarningIcon } from "./icons";
@@ -80,8 +89,11 @@ export function SwipeDeck({
   const pile = summary.junkPileOnScreen ? view.junkPile : undefined;
   const top = pile ? undefined : cards[onScreenIndex];
   const next = pile ? cards[onScreenIndex] : cards[onScreenIndex + 1];
+  const afterNext = pile ? cards[onScreenIndex + 1] : cards[onScreenIndex + 2];
 
   const [direction, setDirection] = useState(0);
+  // How far the top card has been dragged toward a swipe, 0 to 1: the next card comes forward with it.
+  const reveal = useMotionValue(0);
   const [toast, setToast] = useState<Toast | null>(null);
   const [changingHow, setChangingHow] = useState<Card | null>(null);
   const [confirming, setConfirming] = useState<Card | null>(null);
@@ -173,7 +185,7 @@ export function SwipeDeck({
     );
   }
   return (
-    <div className="flex flex-1 flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,26rem)_20rem] lg:items-start lg:justify-center lg:gap-10">
+    <div className="flex flex-1 flex-col gap-4 lg:grid lg:grid-cols-[22rem_15rem] lg:items-center lg:justify-center lg:gap-16">
       <div className="flex flex-1 flex-col gap-4">
         <Progress summary={summary} solUsd={view.solUsd} />
 
@@ -189,18 +201,20 @@ export function SwipeDeck({
                 : "All cards decided. Backspace undoes the last one."
           }
           onKeyDown={onKeyDown}
-          className="relative min-h-[26rem] flex-1 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-4 focus-visible:ring-offset-background lg:h-[30rem] lg:flex-none"
+          className="relative isolate mb-5 min-h-[29rem] flex-1 rounded-[28px] outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-4 focus-visible:ring-offset-background lg:aspect-[5/7] lg:min-h-0 lg:flex-none"
         >
-          {next && (
-            <div aria-hidden inert className="absolute inset-0 translate-y-3 scale-95 opacity-60">
-              <HoldingCard card={next} />
+          {afterNext && (
+            <div aria-hidden inert className="absolute inset-0 -z-20 translate-y-10 scale-[0.92] opacity-70">
+              <CardFace />
             </div>
           )}
-          <AnimatePresence custom={direction} initial={false}>
+          {next && <NextCard key={next.account} card={next} reveal={reveal} />}
+          <AnimatePresence custom={{ direction, revealed: reveal.get() }} initial={false}>
             {pile ? (
               <Swipeable
                 key="junk-pile"
                 direction={direction}
+                reveal={reveal}
                 onSwipe={decide}
                 removeStamp={
                   <Stamp tone="burn" align="end" label="BURN ALL" lines={[`+${formatSol(pile.burnTotalLamports)} SOL rent back`]} />
@@ -213,6 +227,7 @@ export function SwipeDeck({
               <Swipeable
                 key={top.account}
                 direction={direction}
+                reveal={reveal}
                 onSwipe={decide}
                 canRemove={!top.keepOnly}
                 removeStamp={<RemoveStamp card={top} />}
@@ -240,7 +255,7 @@ export function SwipeDeck({
             onClick={() => decide("remove")}
             disabled={pile ? false : !top || Boolean(top.keepOnly)}
             aria-label={pile ? "Burn every token in the Junk pile" : top ? `Remove ${displaySymbol(top)}` : "Remove"}
-            className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-orange-400/60 text-orange-300 transition hover:bg-orange-400/10 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:text-zinc-600"
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-orange-400/10 text-orange-300 shadow-lg shadow-black/40 ring-1 ring-orange-400/40 transition hover:scale-105 hover:bg-orange-400/15 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-zinc-600 disabled:ring-zinc-700 disabled:hover:scale-100"
           >
             <RemoveIcon className="h-7 w-7" />
           </button>
@@ -249,7 +264,7 @@ export function SwipeDeck({
             onClick={undo}
             disabled={!canUndo}
             aria-label="Undo last swipe"
-            className="flex h-12 w-12 items-center justify-center rounded-full border border-zinc-600 text-zinc-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:text-zinc-700"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-300 shadow-lg shadow-black/40 ring-1 ring-white/15 transition hover:scale-105 hover:bg-white/5 disabled:cursor-not-allowed disabled:text-zinc-700 disabled:hover:scale-100"
           >
             <UndoIcon className="h-5 w-5" />
           </button>
@@ -258,7 +273,7 @@ export function SwipeDeck({
             onClick={() => decide("keep")}
             disabled={!pile && !top}
             aria-label={pile ? "Review the Junk pile one by one" : top ? `Keep ${displaySymbol(top)}` : "Keep"}
-            className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-zinc-400/60 text-zinc-200 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:text-zinc-600"
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-white/5 text-zinc-100 shadow-lg shadow-black/40 ring-1 ring-white/25 transition hover:scale-105 hover:bg-white/10 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-zinc-600 disabled:ring-zinc-700 disabled:hover:scale-100"
           >
             <KeepIcon className="h-7 w-7" />
           </button>
@@ -338,10 +353,24 @@ function toastText(card: Card, intent: Intent): string {
   return `${symbol} queued to remove`;
 }
 
+/** Where the waiting card rests behind the top one, before any drag brings it forward. */
+const WAITING = { scale: 0.96, y: 20 };
+
+interface StackMotion {
+  direction: number;
+  /** How far the card behind had come forward when this one took the top (0 to 1). */
+  revealed: number;
+}
+
 const cardVariants = {
-  enter: { opacity: 0, scale: 0.95, y: 12 },
+  // After a swipe the new top card starts where it was waiting behind, so it doesn't pop in;
+  // after an undo (direction 0) the card fades back in.
+  enter: ({ direction, revealed }: StackMotion) =>
+    direction === 0
+      ? { opacity: 0, scale: 0.95, y: 12 }
+      : { opacity: 1, scale: WAITING.scale + (1 - WAITING.scale) * revealed, y: WAITING.y * (1 - revealed) },
   center: { opacity: 1, scale: 1, y: 0, x: 0 },
-  exit: (direction: number) => ({
+  exit: ({ direction }: StackMotion) => ({
     x: direction * 560,
     rotate: direction * 20,
     opacity: 0,
@@ -352,6 +381,7 @@ const cardVariants = {
 /** A draggable card: left past the threshold = Remove, right = Keep, with stamps that fade in. */
 function Swipeable({
   direction,
+  reveal,
   onSwipe,
   canRemove = true,
   removeStamp,
@@ -359,6 +389,7 @@ function Swipeable({
   children,
 }: {
   direction: number;
+  reveal: MotionValue<number>;
   onSwipe: (intent: Intent) => void;
   canRemove?: boolean;
   removeStamp: React.ReactNode;
@@ -369,6 +400,14 @@ function Swipeable({
   const rotate = useTransform(x, [-240, 240], [-14, 14]);
   const removeOpacity = useTransform(x, [-SWIPE_OFFSET, -24], [1, 0]);
   const keepOpacity = useTransform(x, [24, SWIPE_OFFSET], [0, 1]);
+  // Only the card on top drives the reveal; one flying off after its swipe no longer does.
+  const isPresent = useIsPresent();
+  useEffect(() => {
+    if (isPresent) reveal.set(0);
+  }, [isPresent, reveal]);
+  useMotionValueEvent(x, "change", (offset) => {
+    if (isPresent) reveal.set(Math.min(1, Math.abs(offset) / SWIPE_OFFSET));
+  });
 
   function onDragEnd(_: unknown, { offset, velocity }: PanInfo) {
     if (offset.x < -SWIPE_OFFSET || velocity.x < -SWIPE_VELOCITY) {
@@ -382,7 +421,7 @@ function Swipeable({
     <motion.div
       className="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing"
       style={{ x, rotate }}
-      custom={direction}
+      custom={{ direction, revealed: reveal.get() }}
       variants={cardVariants}
       initial="enter"
       animate="center"
@@ -399,6 +438,19 @@ function Swipeable({
       <motion.div style={{ opacity: keepOpacity }} className="pointer-events-none absolute left-4 top-24">
         {keepStamp}
       </motion.div>
+    </motion.div>
+  );
+}
+
+/** The card waiting behind the top one, face up: it comes forward as the top card is dragged away. */
+function NextCard({ card, reveal }: { card: Card; reveal: MotionValue<number> }) {
+  const scale = useTransform(reveal, [0, 1], [WAITING.scale, 1]);
+  const y = useTransform(reveal, [0, 1], [WAITING.y, 0]);
+  const dim = useTransform(reveal, [0, 0.6], [0.4, 0]);
+  return (
+    <motion.div aria-hidden inert className="absolute inset-0 -z-10" style={{ scale, y }}>
+      <HoldingCard card={card} />
+      <motion.div className="pointer-events-none absolute inset-0 rounded-[28px] bg-background" style={{ opacity: dim }} />
     </motion.div>
   );
 }
@@ -499,12 +551,20 @@ function RemoveStamp({ card }: { card: Card }) {
 
 function Progress({ summary, solUsd }: { summary: QueueSummary; solUsd: number }) {
   return (
-    <header className="flex items-end justify-between gap-4">
-      <p className="text-sm text-muted">
-        <span className="font-heading text-2xl font-semibold text-foreground tabular-nums">{summary.decided}</span> of{" "}
-        <span className="tabular-nums">{summary.total}</span>
-      </p>
-      <div className="text-right">
+    <header className="flex items-end justify-between gap-4 lg:flex-col lg:items-center lg:gap-2">
+      <div className="flex flex-col gap-2 lg:items-center">
+        <div aria-hidden className="flex w-40 gap-1 lg:w-auto lg:max-w-[22rem] lg:flex-wrap lg:justify-center">
+          {Array.from({ length: summary.total }, (_, i) => (
+            <span key={i} className={`h-1.5 min-w-0.5 flex-1 rounded-full lg:w-4 lg:flex-none ${i < summary.decided ? "bg-sky-300" : "bg-white/10"}`} />
+          ))}
+        </div>
+        <p className="text-sm text-muted">
+          <span className="font-heading font-semibold text-foreground tabular-nums">{summary.decided}</span> of{" "}
+          <span className="tabular-nums">{summary.total}</span>
+        </p>
+      </div>
+      {/* On desktop the tally beside the deck carries "Back so far". */}
+      <div className="text-right lg:hidden">
         <p className="text-sm text-muted">
           Back so far{" "}
           <span className="font-heading text-xl font-semibold text-foreground tabular-nums">
@@ -525,7 +585,7 @@ function DoneCard({ summary, solUsd, onReview }: { summary: QueueSummary; solUsd
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-white/15 p-6 text-center"
+      className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-[28px] border border-dashed border-white/15 p-6 text-center"
     >
       <KeepIcon className="h-10 w-10 text-sky-300" />
       <h2 className="text-xl font-semibold">That&apos;s every card</h2>
@@ -544,7 +604,7 @@ function DoneCard({ summary, solUsd, onReview }: { summary: QueueSummary; solUsd
   );
 }
 
-/** The running totals: beside the stack on desktop, hidden on phones (the header carries the essentials). */
+/** The running totals: a tally beside the stack on desktop, hidden on phones (the header carries the essentials). */
 function TotalsPanel({
   view,
   cards,
@@ -565,21 +625,30 @@ function TotalsPanel({
   const emptyRent = view.emptyAccounts.reduce((total, { rentLamports }) => total + rentLamports, 0n);
   const cantRemove = cards.filter((card) => card.keepOnly).length;
   return (
-    <aside aria-label="Running totals" className="hidden flex-col gap-4 rounded-3xl bg-surface p-5 lg:flex">
-      <h2 className="text-lg font-semibold">Your queue</h2>
-      <dl className="flex flex-col gap-2 text-sm">
-        <Row label={`Sell ${sells.length}`} value={`+${formatSol(sum(sells))} SOL`} tone="text-sky-300" />
-        <Row label={`Burn & reclaim ${burns.length}`} value={`+${formatSol(sum(burns))} SOL`} tone="text-orange-300" />
+    <aside aria-label="Running totals" className="hidden flex-col gap-6 lg:flex">
+      <div>
+        <h2 className="text-xs font-normal uppercase tracking-widest text-muted">Back so far</h2>
+        <p className="font-heading text-4xl font-bold tabular-nums">+{formatSol(summary.backSoFarLamports)}</p>
+        <p className="text-sm text-muted tabular-nums">
+          SOL · ≈ {formatUsd(lamportsToUsd(summary.backSoFarLamports, view.solUsd))}
+        </p>
+        <p className="text-xs text-muted">
+          <CoingeckoCredit />
+        </p>
+      </div>
+      <dl className="flex flex-col gap-3 text-sm">
+        <Row dot="bg-sky-400" label={`Sell ${sells.length}`} value={`+${formatSol(sum(sells))}`} />
+        <Row dot="bg-orange-400" label={`Burn & reclaim ${burns.length}`} value={`+${formatSol(sum(burns))}`} />
         {undecided.length > 0 && (
-          <Row label={`Checking price ${undecided.length}`} value={`at least +${formatSol(sum(undecided))} SOL`} />
+          <Row dot="bg-zinc-500" label={`Checking price ${undecided.length}`} value={`≥ +${formatSol(sum(undecided))}`} />
         )}
-        <Row label={`Keep ${keeps.length + view.protectedTokens.length}`} value="" />
+        <Row dot="bg-zinc-400" label={`Keep ${keeps.length + view.protectedTokens.length}`} value="" />
         {view.emptyAccounts.length > 0 && (
-          <Row label={`Close ${view.emptyAccounts.length} empty accounts`} value={`+${formatSol(emptyRent)} SOL`} />
+          <Row dot="bg-zinc-600" label={`Close ${view.emptyAccounts.length} empty accounts`} value={`+${formatSol(emptyRent)}`} />
         )}
-        {cantRemove > 0 && <Row label={`Can't remove ${cantRemove}`} value="" />}
+        {cantRemove > 0 && <Row dot="bg-zinc-700" label={`Can't remove ${cantRemove}`} value="" />}
       </dl>
-      <p className="border-t border-white/10 pt-3 text-xs text-muted">
+      <p className="text-xs leading-relaxed text-muted">
         Nothing happens in your wallet until you approve the whole queue at the end.
       </p>
       {summary.decided > 0 && (
@@ -595,11 +664,14 @@ function TotalsPanel({
   );
 }
 
-function Row({ label, value, tone = "text-foreground" }: { label: string; value: string; tone?: string }) {
+function Row({ dot, label, value }: { dot: string; label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-muted">{label}</dt>
-      <dd className={`tabular-nums ${tone}`}>{value}</dd>
+    <div className="flex items-center justify-between gap-3">
+      <dt className="flex items-center gap-2 text-zinc-300">
+        <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+        {label}
+      </dt>
+      <dd className="text-muted tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -607,18 +679,16 @@ function Row({ label, value, tone = "text-foreground" }: { label: string; value:
 /** Placeholder cards while the wallet and market data load. */
 export function DeckSkeleton() {
   return (
-    <div aria-label="Loading your cards" className="flex flex-1 flex-col gap-4 lg:mx-auto lg:w-[26rem]">
+    <div aria-label="Loading your cards" className="flex flex-1 flex-col gap-4 lg:mx-auto lg:w-[22rem]">
       <div className="flex justify-between">
         <div className="h-8 w-16 animate-pulse rounded-lg bg-surface" />
         <div className="h-8 w-40 animate-pulse rounded-lg bg-surface" />
       </div>
-      <div className="relative min-h-[26rem] flex-1 lg:h-[30rem] lg:flex-none">
-        <div className="absolute inset-0 translate-y-3 scale-95 animate-pulse rounded-3xl bg-surface/60" />
-        <div className="absolute inset-0 flex animate-pulse flex-col gap-4 rounded-3xl bg-surface p-5">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-full bg-white/5" />
-            <div className="h-5 w-24 rounded bg-white/5" />
-          </div>
+      <div className="relative min-h-[29rem] flex-1 lg:aspect-[5/7] lg:min-h-0 lg:flex-none">
+        <div className="absolute inset-0 translate-y-5 scale-95 animate-pulse rounded-[28px] bg-surface/60" />
+        <div className="absolute inset-0 flex animate-pulse flex-col items-center justify-center gap-4 rounded-[28px] bg-surface p-5">
+          <div className="h-24 w-24 rounded-full bg-white/5" />
+          <div className="h-6 w-28 rounded bg-white/5" />
           <div className="h-4 w-3/4 rounded bg-white/5" />
           <div className="h-4 w-1/2 rounded bg-white/5" />
         </div>
