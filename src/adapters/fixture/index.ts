@@ -15,6 +15,7 @@ import type {
   WalletReader,
 } from "@/engine";
 import { quoteFromJson, type SellQuoteJson } from "@/adapters/jupiter/wire";
+import { RateLimitedError } from "@/engine/problems";
 
 /** Fixture file shapes: bigints are stored as decimal strings. */
 export interface WalletFixture {
@@ -170,7 +171,7 @@ export function createDemoAdapters(fixtures: Fixtures, timing: DemoTiming = DEMO
       await pause(isLate ? timing.lateQuoteMs : timing.quoteMs);
       const attempt = (asked.get(request.mint) ?? 0) + 1;
       asked.set(request.mint, attempt);
-      if (isLate && attempt <= timing.lateFailures) throw new Error("Sale prices are busy, retrying shortly");
+      if (isLate && attempt <= timing.lateFailures) throw new RateLimitedError("Sale prices are busy, retrying shortly");
       return adapters.quoter.quoteSellAll(request);
     },
   };
