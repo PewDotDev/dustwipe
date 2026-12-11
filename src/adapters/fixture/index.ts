@@ -1,7 +1,7 @@
 /**
  * Fixture adapters: implement the engine's three ports from recorded fixture files.
  * They drive demo mode (`?demo=1`) and the engine tests. The demo wallet's fixtures are recorded
- * from the live APIs by `npm run record:demo` (scripts/record-demo.ts) and loaded lazily, so they
+ * from the live APIs by `pnpm run record:demo` (scripts/record-demo.ts) and loaded lazily, so they
  * never weigh on pages that aren't in demo mode.
  */
 import type {

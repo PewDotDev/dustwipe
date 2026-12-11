@@ -1,7 +1,7 @@
 /**
  * Records the demo wallet's fixtures (src/fixtures/demo/*.json) from the live APIs:
  *
- *   npm run record:demo
+ *   pnpm run record:demo
  *
  * The wallet is synthetic: a made-up owner (DEMO_OWNER, nobody's wallet) holding real Solana mints,
  * picked so every Category and card state shows up. Everything about the mints is real and read

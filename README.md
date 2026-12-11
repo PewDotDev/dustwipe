@@ -16,14 +16,14 @@ More in [`docs/screenshots/`](docs/screenshots/): results, the no-wallet screen,
 
 ## Run it
 
-Requirements: Node.js 20.9 or later (Next.js 16), npm.
+Requirements: Node.js 20.9 or later (Next.js 16), pnpm.
 
 ```bash
 git clone https://github.com/PewDotDev/dustwipe.git
 cd dustwipe
 cp .env.example .env.local   # then fill in the values below
-npm i
-npm run dev                  # http://localhost:3000
+pnpm install
+pnpm run dev                 # http://localhost:3000
 ```
 
 | Variable | Needed for | Notes |
@@ -32,9 +32,9 @@ npm run dev                  # http://localhost:3000
 | `NEXT_PUBLIC_RPC_URL` | real wallets | Solana mainnet RPC the browser uses to read the wallet, simulate and send. Public by design (it is inlined into the client). Defaults to `https://api.mainnet-beta.solana.com`, which rate-limits quickly; use a provider URL in production. |
 | `JUPITER_API_KEY` | optional | Jupiter API key (developers.jup.ag). Keyless works but is limited to about 0.5 requests a second, so big wallets load their sale prices slowly. Server-only. |
 
-Those three are the only environment variables the app reads. `npm run build` succeeds with none of them set (demo mode still works fully).
+Those three are the only environment variables the app reads. `pnpm run build` succeeds with none of them set (demo mode still works fully).
 
-Other scripts: `npm test` (Vitest, engine tests), `npm run lint`, `npm run build`, `npm run record:demo` (see below).
+Other scripts: `pnpm test` (Vitest, engine tests), `pnpm run lint`, `pnpm run build`, `pnpm run record:demo` (see below).
 
 ## Demo mode
 
@@ -45,7 +45,7 @@ Open `/?demo=1`. No wallet and no API key are needed. The page is labelled **Dem
 - Nothing is signed or sent: the approve step pretends to sign, shows one plausible failed sale, and "Retry failed" succeeds.
 - The same fixtures drive the engine tests.
 
-Refresh the recording with `npm run record:demo`. With `COINGECKO_API_KEY` set it records from the Coingecko Pro API, exactly as the app calls it. **Without a key it falls back to the public, keyless GeckoTerminal API** (`api.geckoterminal.com/api/v2`, same paths after `/onchain` and same response shapes, about 30 calls a minute, no trades or top holders) plus the public Coingecko API for SOL→USD; the fixtures in this repo were recorded that way and say so in `market.json`'s `source`. Jupiter is called keyless unless `JUPITER_API_KEY` is set. No key is ever written to the fixtures (a test checks).
+Refresh the recording with `pnpm run record:demo`. With `COINGECKO_API_KEY` set it records from the Coingecko Pro API, exactly as the app calls it. **Without a key it falls back to the public, keyless GeckoTerminal API** (`api.geckoterminal.com/api/v2`, same paths after `/onchain` and same response shapes, about 30 calls a minute, no trades or top holders) plus the public Coingecko API for SOL→USD; the fixtures in this repo were recorded that way and say so in `market.json`'s `source`. Jupiter is called keyless unless `JUPITER_API_KEY` is set. No key is ever written to the fixtures (a test checks).
 
 ## How Coingecko API is used
 
