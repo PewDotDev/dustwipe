@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Card, JunkPile } from "@/engine";
-import { CATEGORY_BADGES, displaySymbol, formatSol, formatUsd, lamportsToUsd } from "../holding-card";
+import { formatUsd, lamportsToUsd, type Card, type JunkPile } from "@/engine";
+import { CATEGORY_BADGES, displaySymbol, formatSol } from "../holding-card";
 import { GeckoTerminalCredit } from "../attribution";
 import { ChevronIcon, PileIcon, SplitIcon } from "./icons";
 

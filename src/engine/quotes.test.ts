@@ -103,7 +103,7 @@ describe("final categories from a Jupiter quote", () => {
 
     expect({ category: card.category, reason: card.reason }).toEqual({
       category: { name: "sellable", provisional: false },
-      reason: "Someone will buy this from you for about $4.50 right now.",
+      reason: "Someone will buy this from you for about US$4.50 right now.",
     });
   });
 
@@ -131,7 +131,7 @@ describe("final categories from a Jupiter quote", () => {
 
     expect({ category: card.category, reason: card.reason, value: card.sale?.realSaleValueUsd }).toEqual({
       category: { name: "worth-keeping", provisional: false },
-      reason: "It would sell for about $75 right now. Worth keeping unless you want the SOL.",
+      reason: "It would sell for about US$75 right now. Worth keeping unless you want the SOL.",
       value: 75,
     });
   });
@@ -168,7 +168,7 @@ describe("final categories from a Jupiter quote", () => {
 
     expect(cards.map(({ category, reason }) => ({ name: category?.name, reason }))).toEqual([
       { name: "dust", reason: "Selling it would cost more in fees than it brings in. Burning it gets you more back." },
-      { name: "sellable", reason: "Someone will buy this from you for about $1.50 right now." },
+      { name: "sellable", reason: "Someone will buy this from you for about US$1.50 right now." },
     ]);
   });
 
@@ -184,7 +184,7 @@ describe("final categories from a Jupiter quote", () => {
 
     expect({ category: card.category, reason: card.reason, sale: card.sale }).toEqual({
       category: { name: "dead", provisional: false },
-      reason: "Only $200 is on offer for this token anywhere. That's too little for anyone to buy yours.",
+      reason: "Only US$200 is on offer for this token anywhere. That's too little for anyone to buy yours.",
       sale: undefined,
     });
   });
@@ -205,7 +205,7 @@ describe("final categories from a Jupiter quote", () => {
 
     expect({ category: card.category, reason: card.reason }).toEqual({
       category: { name: "sellable", provisional: false },
-      reason: "Someone will buy this from you for about $3 right now.",
+      reason: "Someone will buy this from you for about US$3 right now.",
     });
     expect(card.market).toMatchObject({ priceUsd: 0.3, priceSource: "jupiter" });
   });

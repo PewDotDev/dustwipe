@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import type { Card } from "@/engine";
-import { displaySymbol, formatUsd } from "../holding-card";
+import { formatUsd, type Card } from "@/engine";
+import { displaySymbol } from "../holding-card";
 import { WarningIcon } from "./icons";
 
 /** Asked before a Worth keeping holding is removed, so a stray swipe can't remove it. */

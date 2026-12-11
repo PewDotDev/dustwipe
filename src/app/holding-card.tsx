@@ -1,4 +1,4 @@
-import { removeOutcome, type Card, type CategoryName } from "@/engine";
+import { formatUsd, removeOutcome, type Card, type CategoryName } from "@/engine";
 import { ChevronIcon } from "./deck/icons";
 import { GeckoTerminalCredit, JupiterCredit } from "./attribution";
 
@@ -144,14 +144,6 @@ export function displaySymbol(card: Card): string {
 /** Lamports as SOL, to 4 decimal places; negative totals show as 0 gained. */
 export function formatSol(lamports: bigint): string {
   return (Number(lamports > 0n ? lamports : 0n) / 1e9).toFixed(4);
-}
-
-export function lamportsToUsd(lamports: bigint, solUsd: number): number {
-  return (Number(lamports > 0n ? lamports : 0n) / 1e9) * solUsd;
-}
-
-export function formatUsd(usd: number): string {
-  return `US$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function shortAddress(address: string): string {

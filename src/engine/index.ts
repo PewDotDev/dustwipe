@@ -24,6 +24,7 @@ import type {
 
 import type { TransactionPlan } from "./transactions";
 import { fromSource, taggedWith } from "./problems";
+import { formatUsd, lamportsToUsd } from "./money";
 import { CARD_RULES, CATEGORY_RULES, IMITATION_TARGETS, LINK_DOMAINS, PROTECTED_MINTS, SCAM_WORDS } from "./config";
 
 export type * from "./ports";
@@ -379,10 +380,6 @@ function burnFeeLamports(): bigint {
   return sellFeeLamports() / CATEGORY_RULES.burnsPerTransactionEstimate;
 }
 
-function lamportsToUsd(lamports: bigint, solUsd: number): number {
-  return (Number(lamports) / LAMPORTS_PER_SOL) * solUsd;
-}
-
 interface Verdict {
   category: CardCategory;
   reason: string;
@@ -433,7 +430,7 @@ function judge(
   if (!info && !price && !topPool) return dead(NO_EXCHANGE, { provisional: true });
   if (!topPool) return dead(NO_EXCHANGE);
   if (topPool.liquidityUsd < CATEGORY_RULES.deadLiquidityBelowUsd) {
-    const onOffer = topPool.liquidityUsd < 1 ? "Less than $1" : `Only ${formatUsd(topPool.liquidityUsd)}`;
+    const onOffer = topPool.liquidityUsd < 1 ? `Less than ${formatUsd(1)}` : `Only ${formatUsd(topPool.liquidityUsd)}`;
     return dead(`${onOffer} is on offer for this token anywhere. That's too little for anyone to buy yours.`);
   }
   if (!lastTradeAt) return dead(`Nobody has traded this token in over ${CATEGORY_RULES.deadNoTradeDays} days.`);
@@ -462,20 +459,12 @@ function provisional(marketValueUsd: number, solUsd: number): Verdict {
   return { category: { name, provisional: true }, reason: `${amount} at today's market price. Checking sale price…` };
 }
 
-const LAMPORTS_PER_SOL = 1_000_000_000;
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NO_EXCHANGE = "No exchange lists this token. Nobody can buy it from you.";
 const SELLING_LOSES = "Selling it would cost more in fees than it brings in. Burning it gets you more back.";
 
 function dead(reason: string, { provisional = false } = {}): Verdict {
   return { category: { name: "dead", provisional }, reason };
-}
-
-function formatUsd(usd: number): string {
-  const cents = Math.round(usd * 100);
-  const fractionDigits = cents % 100 === 0 ? 0 : 2;
-  return `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: fractionDigits, maximumFractionDigits: 2 })}`;
 }
 
 /** The Protected token whose name or symbol this token copies, if any. (Protected mints never reach here.) */
@@ -911,3 +900,4 @@ export function reviewTotals(review: Review, plan: TransactionPlan, solUsd: numb
 export * from "./transactions";
 export * from "./approve";
 export * from "./problems";
+export * from "./money";

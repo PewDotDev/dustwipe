@@ -3,6 +3,8 @@
 import { useEffect, useReducer, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import {
+  formatUsd,
+  lamportsToUsd,
   applyQueueEvent,
   describeProblem,
   removeOutcome,
@@ -17,7 +19,7 @@ import {
   type SwapQuoter,
 } from "@/engine";
 import { useConfirmedCards } from "../use-confirmed-cards";
-import { HoldingCard, displaySymbol, formatSol, formatUsd, lamportsToUsd } from "../holding-card";
+import { HoldingCard, displaySymbol, formatSol } from "../holding-card";
 import { CoingeckoCredit } from "../attribution";
 import { ProblemNotice } from "../problem-notice";
 import { KeepIcon, LockIcon, RemoveIcon, UndoIcon, WarningIcon } from "./icons";

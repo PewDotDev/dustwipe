@@ -164,7 +164,7 @@ describe("Dead rules", () => {
 
     expect(await verdict("ThinMint", token)).toEqual({
       category: { name: "dead", provisional: false },
-      reason: "Only $200 is on offer for this token anywhere. That's too little for anyone to buy yours.",
+      reason: "Only US$200 is on offer for this token anywhere. That's too little for anyone to buy yours.",
     });
   });
 
@@ -177,7 +177,7 @@ describe("Dead rules", () => {
     });
 
     expect((await verdict("TwoPoolMint", token)).reason).toBe(
-      "Only $499.99 is on offer for this token anywhere. That's too little for anyone to buy yours.",
+      "Only US$499.99 is on offer for this token anywhere. That's too little for anyone to buy yours.",
     );
   });
 
@@ -189,7 +189,7 @@ describe("Dead rules", () => {
     });
 
     expect((await verdict("SpamMint", token)).reason).toBe(
-      "Less than $1 is on offer for this token anywhere. That's too little for anyone to buy yours.",
+      "Less than US$1 is on offer for this token anywhere. That's too little for anyone to buy yours.",
     );
   });
 
@@ -230,14 +230,14 @@ describe("Provisional categories for every other priced holding", () => {
     // 10 tokens at $0.50
     expect(await verdict("FiveDollarMint", healthyToken("FiveDollarMint", { priceUsd: 0.5 }))).toEqual({
       category: { name: "sellable", provisional: true },
-      reason: "About $5 at today's market price. Checking sale price…",
+      reason: "About US$5 at today's market price. Checking sale price…",
     });
   });
 
   it("a holding priced over $50 at today's market price is provisionally Worth keeping", async () => {
     expect(await verdict("RichMint", healthyToken("RichMint", { priceUsd: 12.5 }))).toEqual({
       category: { name: "worth-keeping", provisional: true },
-      reason: "About $125 at today's market price. Checking sale price…",
+      reason: "About US$125 at today's market price. Checking sale price…",
     });
   });
 
@@ -245,7 +245,7 @@ describe("Provisional categories for every other priced holding", () => {
     // 10 tokens at $0.0001 = $0.001, far below a 0.000105 SOL (~$0.016) sell fee at $150/SOL
     expect(await verdict("CrumbMint", healthyToken("CrumbMint", { priceUsd: 0.0001 }))).toEqual({
       category: { name: "dust", provisional: true },
-      reason: "Less than $0.01 at today's market price. Checking sale price…",
+      reason: "Less than US$0.01 at today's market price. Checking sale price…",
     });
   });
 

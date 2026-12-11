@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { removeOptions, type Card, type RemoveOption } from "@/engine";
-import { displaySymbol, formatSol, formatUsd, lamportsToUsd } from "../holding-card";
+import { displaySymbol, formatSol } from "../holding-card";
+import { formatUsd, lamportsToUsd, removeOptions, type Card, type RemoveOption } from "@/engine";
 import { WarningIcon } from "./icons";
 
 export type HowChoice = "sell" | "burn-and-reclaim";

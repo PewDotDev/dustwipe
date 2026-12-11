@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import {
+  formatUsd,
   reviewQueue,
   reviewTotals,
   type Card,
@@ -22,7 +23,7 @@ import {
   type TransactionResult,
 } from "@/engine";
 import { ResultsScreen } from "./results-screen";
-import { CATEGORY_BADGES, displaySymbol, formatSol, formatUsd } from "../holding-card";
+import { CATEGORY_BADGES, displaySymbol, formatSol } from "../holding-card";
 import { CoingeckoCredit, GeckoTerminalCredit, JupiterCredit } from "../attribution";
 import { ChangeHowSheet, type HowChoice } from "../deck/change-how-sheet";
 import { ChevronIcon, WarningIcon } from "../deck/icons";
