@@ -6,11 +6,14 @@ import {
   buildTransactions,
   confirmCard,
   explainFailure,
+  approveTransactions,
+  closesAfterFailedSales,
   prepareTransactions,
   retryOf,
   reviewQueue,
   startQueue,
   type Chain,
+  type SendOutcome,
   type CleanupView,
   type InstructionData,
   type PriorityFees,
@@ -1082,6 +1085,76 @@ describe("checking the plan before the wallet is asked", () => {
 
     expect(prepared.plan.transactions.map((tx) => Boolean(tx.afterSale))).toEqual([false, true]);
     expect(simulated).toEqual([[key(21)]]);
+  });
+});
+
+describe("closes sent after their sale", () => {
+  /** Sells whose routes leave no room for their closes: the closes are sent after them, together. */
+  async function sellsWithClosesAfter(...seeds: number[]) {
+    const pools = Array.from({ length: 20 }, (_, i) => key(100 + i));
+    const { view, cards, quoter } = await wallet(
+      Object.fromEntries(seeds.map((seed) => [key(seed), sellable(key(seed), { pools, padding: 25 }, { address: key(seed + 1) })])),
+    );
+    const review = reviewOf(view, cards, seeds.map((seed): QueueEvent => ({ type: "remove", account: key(seed + 1) })));
+    const plan = await buildTransactions({ owner: OWNER, review, fees: quietFees, quoter });
+    return { review, quoter, plan };
+  }
+
+  /** A chain where the Sells of `unsold` fail, and closes are held back the way the Chain port promises. */
+  function chainWhereSalesFail(unsold: string[]): Chain {
+    return {
+      simulate: async (_owner, transactions) => transactions.map(() => ({ error: null })),
+      async signAndSend(_owner, transactions) {
+        const outcomes = transactions.map((tx, i): SendOutcome =>
+          tx.kind === "sell" && unsold.includes(tx.holdings[0])
+            ? { status: "failed", signature: `sig${i}`, error: "BlockhashNotFound" }
+            : { status: "done", signature: `sig${i}` },
+        );
+        const landed = outcomes.map((outcome) => outcome.status === "done");
+        for (const i of closesAfterFailedSales(transactions, landed)) outcomes[i] = { status: "not-sent" };
+        return outcomes;
+      },
+      promptsFor: () => 1,
+      explorerUrl: () => undefined,
+    };
+  }
+
+  it("are held back when their sale didn't land", async () => {
+    const { plan } = await sellsWithClosesAfter(20);
+    const [, closeAfter] = plan.transactions;
+    expect(closeAfter.afterSale).toBe(true);
+
+    expect(closesAfterFailedSales(plan.transactions, [false, true])).toEqual([1]);
+    expect(closesAfterFailedSales(plan.transactions, [true, true])).toEqual([]);
+  });
+
+  it("leave no failed row of their own when their sale failed: retrying the sale closes the account too", async () => {
+    const { plan } = await sellsWithClosesAfter(20);
+
+    const results = await approveTransactions({ owner: OWNER, plan, chain: chainWhereSalesFail([key(21)]) });
+
+    expect(results.map((r) => ({ transaction: r.transaction, status: r.status }))).toEqual([
+      { transaction: plan.transactions[0], status: "failed" },
+    ]);
+  });
+
+  it("that also close a sold account fail with a plain reason, and Retry failed only closes that one", async () => {
+    const { review, quoter, plan } = await sellsWithClosesAfter(20, 30);
+    const closeAfter = plan.transactions.filter((tx) => tx.afterSale);
+    expect(closeAfter.map((tx) => tx.holdings)).toEqual([[key(21), key(31)]]);
+
+    const results = await approveTransactions({ owner: OWNER, plan, chain: chainWhereSalesFail([key(21)]) });
+
+    expect(results.find((r) => r.transaction.afterSale)).toMatchObject({
+      status: "failed",
+      reason: expect.stringMatching(/sale .* didn't go through/i),
+    });
+    const retry = await buildTransactions({ owner: OWNER, review, fees: quietFees, quoter, ...retryOf(results) });
+    expect(retry.transactions.map((tx) => ({ kind: tx.kind, holdings: tx.holdings, afterSale: Boolean(tx.afterSale) }))).toEqual([
+      { kind: "sell", holdings: [key(21)], afterSale: false },
+      { kind: "burn-and-close", holdings: [key(31)], afterSale: false },
+      { kind: "burn-and-close", holdings: [key(21)], afterSale: true },
+    ]);
   });
 });
 

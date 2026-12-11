@@ -5,15 +5,13 @@
  * or, with no sales queued, a batch that ran out of compute. Retrying always succeeds.
  * Recent priority fees are quiet.
  */
-import type { Chain, PlannedTransaction, PriorityFees, SendOutcome } from "@/engine";
+import { closesAfterFailedSales, type Chain, type PlannedTransaction, type PriorityFees, type SendOutcome } from "@/engine";
 
 export const quietPriorityFees: PriorityFees = { getRecentPrioritizationFees: async () => [] };
 
 const JUPITER_PROGRAM = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
 /** Jupiter's SlippageToleranceExceeded. */
 const SLIPPAGE_EXCEEDED = 6001;
-/** The Token program's NonNativeHasBalance: closing an account that still holds tokens. */
-const HAS_BALANCE = 0xb;
 
 export function createDemoChain({ landMs = 900 }: { landMs?: number } = {}): Chain {
   let approvals = 0;
@@ -25,10 +23,14 @@ export function createDemoChain({ landMs = 900 }: { landMs?: number } = {}): Cha
     async signAndSend(_owner, transactions) {
       await new Promise((resolve) => setTimeout(resolve, landMs));
       const failing = ++approvals === 1 ? firstApprovalFailures(transactions) : new Map<number, unknown>();
-      return transactions.map((_, i): SendOutcome => {
+      const outcomes = transactions.map((_, i): SendOutcome => {
         const signature = `demo-${Date.now()}-${approvals}-${i}`;
         return failing.has(i) ? { status: "failed", signature, error: failing.get(i) } : { status: "done", signature };
       });
+      // As the real chain does: a close sent after a sale that failed is held back.
+      const landed = outcomes.map((outcome) => outcome.status === "done");
+      for (const i of closesAfterFailedSales(transactions, landed)) outcomes[i] = { status: "not-sent" };
+      return outcomes;
     },
     promptsFor(count) {
       return Math.min(count, 1);
@@ -44,16 +46,8 @@ function firstApprovalFailures(transactions: PlannedTransaction[]): Map<number, 
   const failures = new Map<number, unknown>();
   const sell = transactions.findIndex((tx) => tx.kind === "sell");
   if (sell >= 0) {
-    const tx = transactions[sell];
-    const swap = tx.instructions.findIndex((ix) => ix.programId === JUPITER_PROGRAM);
+    const swap = transactions[sell].instructions.findIndex((ix) => ix.programId === JUPITER_PROGRAM);
     failures.set(sell, { InstructionError: [swap, { Custom: SLIPPAGE_EXCEEDED }] });
-    // Its account still holds the tokens, so a close sent after the sale fails too.
-    const holding = tx.holdings[0];
-    transactions.forEach((other, i) => {
-      if (!other.afterSale || !other.holdings.includes(holding)) return;
-      const close = other.instructions.findIndex((ix) => ix.accounts[0]?.pubkey === holding);
-      failures.set(i, { InstructionError: [close, { Custom: HAS_BALANCE }] });
-    });
   } else if (transactions.length > 1) {
     failures.set(transactions.length - 1, { InstructionError: [0, "ComputationalBudgetExceeded"] });
   }

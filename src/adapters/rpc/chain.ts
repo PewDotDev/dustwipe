@@ -16,6 +16,7 @@ import {
   type SendOptions,
 } from "@solana/web3.js";
 import {
+  closesAfterFailedSales,
   isWalletRejection,
   type Address,
   type Chain,
@@ -65,6 +66,11 @@ export function createRpcChain(connection: Connection, wallet: WalletSigner): Ch
     async signAndSend(owner, transactions) {
       const outcomes: SendOutcome[] = new Array(transactions.length);
       let pending = transactions.map((_, i) => i);
+      /** Closes after a sale are held back when that sale didn't land: they would only fail. */
+      const heldBack = (i: number, settledNow: ReadonlyMap<number, SendOutcome>) => {
+        const landed = transactions.map((_, j) => (settledNow.get(j) ?? outcomes[j])?.status === "done");
+        return closesAfterFailedSales(transactions, landed).includes(i);
+      };
       for (let attempt = 0; attempt < 2 && pending.length > 0; attempt++) {
         const lastAttempt = attempt === 1;
         const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
@@ -95,19 +101,48 @@ export function createRpcChain(connection: Connection, wallet: WalletSigner): Ch
           const send = async (tx: VersionedTransaction) =>
             confirm(await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true, maxRetries: 3 }));
           results = new Array(signed.length);
+          const sentFirst = new Map<number, SendOutcome>();
+          const expiredSales = new Map<number, unknown>();
+          const sendOrHold = async (k: number): Promise<SendOutcome> => {
+            const i = pending[k];
+            // A sale whose blockhash expired is sent again on the next attempt: its close goes with it.
+            const expired = [...expiredSales].find(([j]) => transactions[j].holdings.some((h) => transactions[i].holdings.includes(h)));
+            if (expired) throw expired[1];
+            return heldBack(i, sentFirst) ? { status: "not-sent" } : send(signed[k]);
+          };
           for (const wave of [false, true]) {
             const ks = signed.flatMap((_, k) => (Boolean(transactions[pending[k]].afterSale) === wave ? [k] : []));
-            const settled = await Promise.allSettled(ks.map((k) => send(signed[k])));
-            settled.forEach((result, j) => (results[ks[j]] = result));
+            const settled = await Promise.allSettled(ks.map(sendOrHold));
+            settled.forEach((result, j) => {
+              results[ks[j]] = result;
+              if (result.status === "fulfilled") sentFirst.set(pending[ks[j]], result.value);
+              else if (isExpired(result.reason)) expiredSales.set(pending[ks[j]], result.reason);
+            });
           }
         } else {
           // The wallet signs and sends each one itself: one prompt per transaction.
           results = [];
+          const sentSoFar = new Map<number, SendOutcome>();
+          const expiredSales = new Map<number, unknown>();
           for (const [k, tx] of compiled.entries()) {
+            const i = pending[k];
+            // A sale whose blockhash expired is sent again on the next attempt: its close goes with it.
+            const expired = [...expiredSales].find(([j]) => transactions[j].holdings.some((h) => transactions[i].holdings.includes(h)));
+            if (expired) {
+              results.push({ status: "rejected", reason: expired[1] });
+              continue;
+            }
+            if (heldBack(i, sentSoFar)) {
+              results.push({ status: "fulfilled", value: { status: "not-sent" } });
+              continue;
+            }
             try {
-              results.push({ status: "fulfilled", value: await confirm(await wallet.sendTransaction(tx, connection, { skipPreflight: true })) });
+              const outcome = await confirm(await wallet.sendTransaction(tx, connection, { skipPreflight: true }));
+              sentSoFar.set(i, outcome);
+              results.push({ status: "fulfilled", value: outcome });
             } catch (error) {
               if (isExpired(error)) {
+                expiredSales.set(i, error);
                 results.push({ status: "rejected", reason: error });
                 continue;
               }

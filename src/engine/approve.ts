@@ -103,13 +103,33 @@ export async function approveTransactions({
   // The engine checked this when it built the plan; check again right before the wallet sees it.
   assertSafePlan(owner, plan);
   const outcomes = plan.transactions.length > 0 ? await chain.signAndSend(owner, plan.transactions) : [];
-  return plan.transactions.map((transaction, i) => {
+  const landedSales = new Set(
+    plan.transactions.flatMap((tx, i) => (tx.kind === "sell" && outcomes[i].status === "done" ? tx.holdings : [])),
+  );
+  return plan.transactions.flatMap((transaction, i): TransactionResult[] => {
     const outcome = outcomes[i];
+    if (outcome.status === "not-sent") {
+      // Closes only of accounts whose sale failed: retrying the sale plans the close again.
+      if (!transaction.holdings.some((holding) => landedSales.has(holding))) return [];
+      return [{ transaction, status: "failed", reason: CLOSE_HELD_BACK }];
+    }
     const explorerUrl = outcome.signature ? chain.explorerUrl(outcome.signature) : undefined;
-    if (outcome.status === "done") return { transaction, status: "done", explorerUrl };
+    if (outcome.status === "done") return [{ transaction, status: "done", explorerUrl }];
     const reason = outcome.reason ?? explainFailure(transaction, outcome.error).reason;
-    return { transaction, status: "failed", reason, explorerUrl };
+    return [{ transaction, status: "failed", reason, explorerUrl }];
   });
+}
+
+const CLOSE_HELD_BACK =
+  "Not sent, because a sale it closes after didn't go through. Retry failed closes the accounts that were sold.";
+
+/**
+ * The closes sent after their sale (`afterSale`) that must be held back: those closing an
+ * account whose Sell didn't land, which would only fail. `landed` lines up with `transactions`.
+ */
+export function closesAfterFailedSales(transactions: readonly PlannedTransaction[], landed: readonly boolean[]): number[] {
+  const unsold = new Set(transactions.flatMap((tx, i) => (tx.kind === "sell" && !landed[i] ? tx.holdings : [])));
+  return transactions.flatMap((tx, i) => (tx.afterSale && tx.holdings.some((holding) => unsold.has(holding)) ? [i] : []));
 }
 
 /**

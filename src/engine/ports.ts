@@ -183,7 +183,9 @@ export interface PriorityFees {
 export type SendOutcome =
   | { status: "done"; signature: string }
   /** `error` is Solana's error, for `explainFailure`; `reason` is already in plain language. */
-  | { status: "failed"; signature?: string; error?: unknown; reason?: string };
+  | { status: "failed"; signature?: string; error?: unknown; reason?: string }
+  /** A close held back because a sale it follows didn't land (see `closesAfterFailedSales`). */
+  | { status: "not-sent" };
 
 export interface Simulation {
   /** Null when it would succeed, else Solana's error (for `explainFailure`). */
@@ -203,7 +205,8 @@ export interface Chain {
   /**
    * Asks the wallet to approve every transaction at once (one prompt per transaction when the
    * wallet can't sign several), sends and confirms them; transactions marked `afterSale` are
-   * sent once the others have landed. A transaction whose blockhash expired before it landed
+   * sent once the others have landed, and only when every sale they follow landed: the rest
+   * (`closesAfterFailedSales`) come back "not-sent". A transaction whose blockhash expired before it landed
    * is rebuilt and approved again, once.
    */
   signAndSend(owner: Address, transactions: PlannedTransaction[]): Promise<SendOutcome[]>;
