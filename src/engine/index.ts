@@ -24,7 +24,7 @@ import type {
 
 import type { TransactionPlan } from "./transactions";
 import { fromSource, taggedWith } from "./problems";
-import { CATEGORY_RULES, IMITATION_TARGETS, LINK_DOMAINS, PROTECTED_MINTS, SCAM_WORDS } from "./config";
+import { CARD_RULES, CATEGORY_RULES, IMITATION_TARGETS, LINK_DOMAINS, PROTECTED_MINTS, SCAM_WORDS } from "./config";
 
 export type * from "./ports";
 
@@ -289,10 +289,13 @@ function estimatedSaleValueUsd(card: Card): number {
 
 /**
  * The cards whose quotes to fetch next, in card order: the card on screen and the `ahead`
- * cards after it, leaving out any whose Category is already final. Fetching only these keeps
+ * cards after it (by default the configured number), leaving out any whose Category is already final. Fetching only these keeps
  * the first card from waiting for every quote in the wallet.
  */
-export function cardsToConfirm(cards: Card[], { onScreen, ahead }: { onScreen: number; ahead: number }): Card[] {
+export function cardsToConfirm(
+  cards: Card[],
+  { onScreen, ahead = CARD_RULES.quotesAhead }: { onScreen: number; ahead?: number },
+): Card[] {
   return cards.slice(onScreen, onScreen + ahead + 1).filter((card) => card.category?.provisional);
 }
 
@@ -454,7 +457,7 @@ function provisional(marketValueUsd: number, solUsd: number): Verdict {
       : marketValueUsd > extraSellFeeUsd
         ? "sellable"
         : "dust";
-  const worth = marketValueUsd < 0.01 ? "less than $0.01" : `about ${formatUsd(marketValueUsd)}`;
+  const worth = marketValueUsd < CARD_RULES.smallestUsdShown ? `less than ${formatUsd(CARD_RULES.smallestUsdShown)}` : `about ${formatUsd(marketValueUsd)}`;
   return { category: { name, provisional: true }, reason: `Worth ${worth} at today's price. Checking sale price…` };
 }
 

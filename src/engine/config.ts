@@ -105,6 +105,14 @@ export const CATEGORY_RULES = {
   priceImpactNoteFrom: 0.05,
 } as const;
 
+/** Cut-offs for how cards are quoted and shown. */
+export const CARD_RULES = {
+  /** Cards past the one on screen whose quotes are fetched early, so the next swipe rarely waits. */
+  quotesAhead: 3,
+  /** A market price × balance below this (USD) reads "less than $0.01" in the reason line. */
+  smallestUsdShown: 0.01,
+} as const;
+
 /**
  * Compute unit limits. Every transaction is simulated before signing and its limit is then set
  * to what the simulation used plus a margin, which also lowers the priority fee. Until then:

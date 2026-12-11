@@ -3,9 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { cardsToConfirm, confirmCard, type Card, type CleanupView, type SwapQuoter } from "@/engine";
 
-/** How many cards past the one on screen get their quote fetched early. */
-export const QUOTE_AHEAD = 3;
-
 interface Confirmed {
   view?: CleanupView;
   cards: Map<string, Card>;
@@ -34,7 +31,7 @@ export function useConfirmedCards(
   const waiting = cards.filter((card) => card.category?.provisional && !current.failed.has(card.account));
   const position = onScreen ?? cards.findIndex((card) => waiting.includes(card));
   const next = view && position >= 0
-    ? cardsToConfirm(cards, { onScreen: position, ahead: QUOTE_AHEAD }).find((card) => !current.failed.has(card.account))
+    ? cardsToConfirm(cards, { onScreen: position }).find((card) => !current.failed.has(card.account))
     : undefined;
 
   useEffect(() => {
