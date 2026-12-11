@@ -10,6 +10,7 @@ import {
   type CleanupView,
   type PriorityFees,
   type QueueState,
+  type RemoveAction,
   type Review,
   type ReviewCard,
   type SwapQuoter,
@@ -25,7 +26,7 @@ import {
 import { ResultsScreen } from "./results-screen";
 import { CATEGORY_BADGES, displaySymbol, formatSol } from "../holding-card";
 import { CoingeckoCredit, GeckoTerminalCredit, JupiterCredit } from "../attribution";
-import { ChangeHowSheet, type HowChoice } from "../deck/change-how-sheet";
+import { ChangeHowSheet } from "../deck/change-how-sheet";
 import { ChevronIcon, WarningIcon } from "../deck/icons";
 
 type Preparing =
@@ -64,7 +65,7 @@ export function ReviewScreen({
   settling: boolean;
   settleFailed: boolean;
   onRetrySettle: () => void;
-  onChangeHow: (card: Card, action: HowChoice | "keep") => void;
+  onChangeHow: (card: Card, action: RemoveAction | "keep") => void;
   onBack: () => void;
 }) {
   const [editing, setEditing] = useState<Card | null>(null);

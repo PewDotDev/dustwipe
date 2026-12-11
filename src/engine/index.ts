@@ -61,6 +61,9 @@ export interface Card {
   sale?: SaleComparison;
 }
 
+/** How a Remove is carried out (Glossary: Action): Sell, or Burn & reclaim. */
+export type RemoveAction = "sell" | "burn-and-reclaim";
+
 /** The honest comparison behind a final Category. Both totals include the account's Rent. */
 export interface SaleComparison {
   /** The Jupiter quote the comparison was built from; null when nobody would buy the holding. */
@@ -72,7 +75,7 @@ export interface SaleComparison {
   /** Rent − this holding's share of the burn transaction's fees, in lamports. */
   burnTotalLamports: bigint;
   /** The better of the two. */
-  recommended: "sell" | "burn-and-reclaim";
+  recommended: RemoveAction;
 }
 
 export interface CardMarketData {
@@ -546,7 +549,7 @@ export type QueueEvent =
   | { type: "remove"; account: Address }
   | { type: "keep"; account: Address }
   | { type: "undo" }
-  | { type: "change-how"; account: Address; action: "sell" | "burn-and-reclaim" | "keep" }
+  | { type: "change-how"; account: Address; action: RemoveAction | "keep" }
   /** Swiping the Junk pile left: Burn & reclaim for every holding in it. */
   | { type: "remove-junk-pile" }
   /** Swiping the Junk pile right, or "Review one by one": its holdings become individual cards. */
@@ -559,7 +562,7 @@ export interface CardSwipe {
   account: Address;
   intent: "remove" | "keep";
   /** Set by a change-how edit: how the Remove is carried out, overriding the card's default. */
-  how?: "sell" | "burn-and-reclaim";
+  how?: RemoveAction;
 }
 
 export interface JunkPileSwipe {
@@ -671,7 +674,7 @@ function decisions(state: QueueState): Map<Address, CardSwipe> {
  * quote arrives, and until then counts only what burning would surely bring back.
  */
 export interface RemoveOutcome {
-  action: "sell" | "burn-and-reclaim" | "undecided";
+  action: RemoveAction | "undecided";
   backLamports: bigint;
 }
 
@@ -680,7 +683,7 @@ export interface RemoveOutcome {
  * account closed; others go whichever way the quote says returns more. `how` is the user's
  * change-how choice; Sell is only honoured when there is a quote, and never for Scam.
  */
-export function removeOutcome(card: Card, how?: "sell" | "burn-and-reclaim"): RemoveOutcome {
+export function removeOutcome(card: Card, how?: RemoveAction): RemoveOutcome {
   const burnBack = card.rentLamports - burnFeeLamports();
   if (canNeverSell(card) || how === "burn-and-reclaim") {
     return { action: "burn-and-reclaim", backLamports: burnBack };
@@ -694,7 +697,7 @@ export function removeOutcome(card: Card, how?: "sell" | "burn-and-reclaim"): Re
 
 /** One choice in a card's change-how sheet. */
 export type RemoveOption =
-  | { action: "sell" | "burn-and-reclaim"; backLamports: bigint; recommended: boolean }
+  | { action: RemoveAction; backLamports: bigint; recommended: boolean }
   /** Sell, while the quote that gives its total is still on its way. */
   | { action: "sell"; pending: true; recommended: false };
 

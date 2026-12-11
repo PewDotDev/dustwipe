@@ -17,6 +17,7 @@ import {
   type CleanupView,
   type PriorityFees,
   type QueueSummary,
+  type RemoveAction,
   type SwapQuoter,
 } from "@/engine";
 import { useConfirmedCards } from "../use-confirmed-cards";
@@ -24,7 +25,7 @@ import { HoldingCard, displaySymbol, formatSol } from "../holding-card";
 import { CoingeckoCredit } from "../attribution";
 import { ProblemNotice } from "../problem-notice";
 import { KeepIcon, LockIcon, RemoveIcon, UndoIcon, WarningIcon } from "./icons";
-import { ChangeHowSheet, type HowChoice } from "./change-how-sheet";
+import { ChangeHowSheet } from "./change-how-sheet";
 import { ConfirmRemoveDialog } from "./confirm-remove-dialog";
 import { JunkPileCard } from "./junk-pile-card";
 import { ReviewScreen } from "../review/review-screen";
@@ -113,7 +114,7 @@ export function SwipeDeck({
     setToast({ id: nextToastId(), text: toastText(top, intent) });
   }
 
-  function changeHow(card: Card, action: HowChoice) {
+  function changeHow(card: Card, action: RemoveAction) {
     setChangingHow(null);
     setDirection(-1);
     dispatch({ type: "change-how", account: card.account, action });

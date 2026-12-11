@@ -3,12 +3,10 @@
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { displaySymbol, formatSol } from "../holding-card";
-import { formatUsd, lamportsToUsd, removeOptions, whyNeverSold, type Card, type RemoveOption } from "@/engine";
+import { formatUsd, lamportsToUsd, removeOptions, whyNeverSold, type Card, type RemoveAction, type RemoveOption } from "@/engine";
 import { WarningIcon } from "./icons";
 
-export type HowChoice = "sell" | "burn-and-reclaim";
-
-const OPTION_TEXT: Record<HowChoice, { label: string; detail: string; tone: string }> = {
+const OPTION_TEXT: Record<RemoveAction, { label: string; detail: string; tone: string }> = {
   sell: {
     label: "Sell",
     detail: "Swap it all for SOL, then close its account.",
@@ -35,7 +33,7 @@ export function ChangeHowSheet({
 }: {
   card: Card;
   solUsd: number;
-  onChoose: (action: HowChoice) => void;
+  onChoose: (action: RemoveAction) => void;
   onClose: () => void;
   onKeep?: () => void;
 }) {
