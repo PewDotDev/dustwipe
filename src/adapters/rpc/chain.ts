@@ -15,8 +15,15 @@ import {
   VersionedTransaction,
   type SendOptions,
 } from "@solana/web3.js";
-import { isWalletRejection, type Address, type PlannedTransaction, type PriorityFees } from "@/engine";
-import type { Chain, SendOutcome, Simulation } from "../chain";
+import {
+  isWalletRejection,
+  type Address,
+  type Chain,
+  type PlannedTransaction,
+  type PriorityFees,
+  type SendOutcome,
+  type Simulation,
+} from "@/engine";
 
 /** The parts of the wallet adapter's `useWallet()` that signing needs. */
 export interface WalletSigner {

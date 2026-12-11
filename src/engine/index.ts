@@ -905,4 +905,5 @@ export function reviewTotals(review: Review, plan: TransactionPlan, solUsd: numb
 // Stage 3: the reviewed Queue -> unsigned, packed, labelled transactions (./transactions)
 
 export * from "./transactions";
+export * from "./approve";
 export * from "./problems";

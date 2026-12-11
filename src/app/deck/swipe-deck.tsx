@@ -10,12 +10,12 @@ import {
   startQueue,
   summariseQueue,
   type Card,
+  type Chain,
   type CleanupView,
   type PriorityFees,
   type QueueSummary,
   type SwapQuoter,
 } from "@/engine";
-import type { Chain } from "@/adapters/chain";
 import { useConfirmedCards } from "../use-confirmed-cards";
 import { HoldingCard, displaySymbol, formatSol, formatUsd, lamportsToUsd } from "../holding-card";
 import { CoingeckoCredit } from "../attribution";

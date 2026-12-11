@@ -12,17 +12,15 @@ import {
   type Review,
   type ReviewItem,
   type SwapQuoter,
-} from "@/engine";
-import type { Chain } from "@/adapters/chain";
-import {
   approveTransactions,
   prepareTransactions,
   refreshSells,
   withoutHoldings,
+  type Chain,
   type Dropped,
   type Prepared,
   type TransactionResult,
-} from "./approve";
+} from "@/engine";
 import { ResultsScreen } from "./results-screen";
 import { CATEGORY_BADGES, displaySymbol, formatSol, formatUsd } from "../holding-card";
 import { CoingeckoCredit, GeckoTerminalCredit, JupiterCredit } from "../attribution";

@@ -1,9 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { retryOf, type Address, type PriorityFees, type Review, type SwapQuoter } from "@/engine";
-import type { Chain } from "@/adapters/chain";
-import { approveTransactions, prepareTransactions, type Dropped, type TransactionResult } from "./approve";
+import {
+  approveTransactions,
+  prepareTransactions,
+  retryOf,
+  type Address,
+  type Chain,
+  type Dropped,
+  type PriorityFees,
+  type Review,
+  type SwapQuoter,
+  type TransactionResult,
+} from "@/engine";
 import { WarningIcon } from "../deck/icons";
 
 /**

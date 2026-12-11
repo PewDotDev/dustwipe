@@ -6,9 +6,11 @@ import {
   buildTransactions,
   confirmCard,
   explainFailure,
+  prepareTransactions,
   retryOf,
   reviewQueue,
   startQueue,
+  type Chain,
   type CleanupView,
   type InstructionData,
   type PriorityFees,
@@ -1016,6 +1018,70 @@ describe("retrying failed transactions", () => {
       { kind: "sell", afterSale: false },
       { kind: "burn-and-close", afterSale: true },
     ]);
+  });
+});
+
+/** A chain whose simulation fails any transaction that touches `failing`, with `error`. */
+function simulatingChain(failing: string | undefined, error: unknown) {
+  const simulated: string[][] = [];
+  const chain: Chain = {
+    async simulate(_owner, transactions) {
+      simulated.push(...transactions.map((tx) => tx.holdings));
+      return transactions.map((tx) => {
+        if (!failing || !tx.holdings.includes(failing)) return { error: null, unitsConsumed: 10_000 };
+        const index = tx.instructions.findIndex((ix) => ix.accounts[0]?.pubkey === failing && bytes(ix)[0] === 15);
+        return { error: typeof error === "function" ? error(index) : error };
+      });
+    },
+    signAndSend: async (_owner, transactions) => transactions.map((_, i) => ({ status: "done", signature: `sig${i}` })),
+    promptsFor: (count) => Math.min(count, 1),
+    explorerUrl: (signature) => `https://explorer.example/${signature}`,
+  };
+  return { chain, simulated };
+}
+
+describe("checking the plan before the wallet is asked", () => {
+  async function twoBurns() {
+    const { view, cards } = await wallet({ Scam: { token: scamToken("Scam") }, Other: { token: scamToken("Other") } });
+    return reviewOf(view, cards, [remove("Scam"), remove("Other")]);
+  }
+
+  it("leaves out only the holding a simulation points at, and rebuilds the rest", async () => {
+    const review = await twoBurns();
+    // Token error 0x11: the creator froze it since the wallet was read.
+    const { chain } = simulatingChain(accountOf("Scam"), (index: number) => ({ InstructionError: [index, { Custom: 0x11 }] }));
+
+    const prepared = await prepareTransactions({ owner: OWNER, review, fees: quietFees, quoter: noQuotes, chain });
+
+    expect(prepared.dropped).toEqual([{ accounts: [accountOf("Scam")], reason: expect.stringMatching(/froze/) }]);
+    expect(prepared.plan.transactions.map((tx) => tx.holdings)).toEqual([[accountOf("Other")]]);
+    // The compute unit limit is what the simulation used (10,000) plus 20%.
+    const [limit] = prepared.plan.transactions[0].instructions.filter((ix) => ix.programId === COMPUTE_BUDGET_PROGRAM).map(bytes);
+    expect(limit).toEqual([2, ...u64(12_000n).slice(0, 4)]);
+  });
+
+  it("leaves out the whole transaction when its failure doesn't point at a holding", async () => {
+    const review = await twoBurns();
+    const { chain } = simulatingChain(accountOf("Scam"), "InsufficientFundsForFee");
+
+    const prepared = await prepareTransactions({ owner: OWNER, review, fees: quietFees, quoter: noQuotes, chain });
+
+    expect(prepared.dropped).toEqual([
+      { accounts: [accountOf("Scam"), accountOf("Other")], reason: expect.stringMatching(/enough SOL/) },
+    ]);
+    expect(prepared.plan.transactions).toEqual([]);
+  });
+
+  it("doesn't simulate a close sent after its sale: until the sale lands, the account isn't empty", async () => {
+    const pools = Array.from({ length: 20 }, (_, i) => key(100 + i));
+    const { view, cards, quoter } = await wallet({ [key(20)]: sellable(key(20), { pools, padding: 25 }, { address: key(21) }) });
+    const review = reviewOf(view, cards, [{ type: "remove", account: key(21) }]);
+    const { chain, simulated } = simulatingChain(undefined, null);
+
+    const prepared = await prepareTransactions({ owner: OWNER, review, fees: quietFees, quoter, chain });
+
+    expect(prepared.plan.transactions.map((tx) => Boolean(tx.afterSale))).toEqual([false, true]);
+    expect(simulated).toEqual([[key(21)]]);
   });
 });
 

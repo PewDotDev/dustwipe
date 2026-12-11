@@ -5,8 +5,7 @@
  * or, with no sales queued, a batch that ran out of compute. Retrying always succeeds.
  * Recent priority fees are quiet.
  */
-import type { PlannedTransaction, PriorityFees } from "@/engine";
-import type { Chain, SendOutcome } from "../chain";
+import type { Chain, PlannedTransaction, PriorityFees, SendOutcome } from "@/engine";
 
 export const quietPriorityFees: PriorityFees = { getRecentPrioritizationFees: async () => [] };
 

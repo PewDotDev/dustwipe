@@ -1,21 +1,19 @@
 /**
- * From a review to transactions on the chain: build them with the engine, simulate them and
- * drop what would fail (with a plain-language reason) before the wallet is asked, then sign,
- * send and confirm. "Retry failed" runs the same steps for the failed holdings only.
+ * The last stage, from a review to transactions on the chain through the Chain port: build
+ * them, simulate them and drop what would fail (with a plain-language reason) before the wallet
+ * is asked, then sign, send and confirm. "Retry failed" runs the same steps for the failed holdings only.
  */
+import type { Address, Chain, PriorityFees, SwapQuoter } from "./ports";
+import type { Review } from "./index";
 import {
   assertSafePlan,
   buildTransactions,
   explainFailure,
   withSimulatedComputeUnits,
-  type Address,
   type PlannedTransaction,
-  type PriorityFees,
-  type Review,
-  type SwapQuoter,
   type TransactionPlan,
-} from "@/engine";
-import type { Chain } from "@/adapters/chain";
+  type TransactionStatus,
+} from "./transactions";
 
 /** Holdings left out because their transaction would fail, or because a Sell can't go ahead now. */
 export interface Dropped {
@@ -86,7 +84,7 @@ export async function prepareTransactions({
 
 export interface TransactionResult {
   transaction: PlannedTransaction;
-  status: "done" | "failed";
+  status: TransactionStatus;
   /** Plain language, for failures. */
   reason?: string;
   explorerUrl?: string;

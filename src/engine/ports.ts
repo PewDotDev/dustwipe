@@ -1,3 +1,5 @@
+import type { PlannedTransaction } from "./transactions";
+
 /**
  * The ports through which the cleanup engine reads the outside world.
  * Real adapters (RPC, Coingecko, Jupiter) and fixture adapters (demo mode, tests)
@@ -171,4 +173,42 @@ export interface PriorityFees {
    * any of these accounts: one value per recent slot, in micro-lamports per compute unit.
    */
   getRecentPrioritizationFees(writableAccounts: Address[]): Promise<number[]>;
+}
+
+/**
+ * What carrying out a plan needs from the chain once the engine has built the transactions:
+ * simulate them, then sign, send and confirm them. Implemented over the RPC and the connected
+ * wallet (adapters/rpc/chain), and by demo mode, where signing is simulated (adapters/fixture/chain).
+ */
+export type SendOutcome =
+  | { status: "done"; signature: string }
+  /** `error` is Solana's error, for `explainFailure`; `reason` is already in plain language. */
+  | { status: "failed"; signature?: string; error?: unknown; reason?: string };
+
+export interface Simulation {
+  /** Null when it would succeed, else Solana's error (for `explainFailure`). */
+  error: unknown;
+  /** Compute units it used, for its compute unit limit; undefined when not reported. */
+  unitsConsumed?: number;
+}
+
+export interface Chain {
+  /** True in demo mode: nothing is really signed or sent, and the screens say so. */
+  demo?: boolean;
+  /**
+   * Simulates each transaction as the owner would send it, without signing (signatures not
+   * checked, latest blockhash swapped in). One entry per transaction.
+   */
+  simulate(owner: Address, transactions: PlannedTransaction[]): Promise<Simulation[]>;
+  /**
+   * Asks the wallet to approve every transaction at once (one prompt per transaction when the
+   * wallet can't sign several), sends and confirms them; transactions marked `afterSale` are
+   * sent once the others have landed. A transaction whose blockhash expired before it landed
+   * is rebuilt and approved again, once.
+   */
+  signAndSend(owner: Address, transactions: PlannedTransaction[]): Promise<SendOutcome[]>;
+  /** Wallet prompts that approving this many transactions takes. */
+  promptsFor(transactions: number): number;
+  /** Where to look a transaction up; undefined when nothing was really sent (demo). */
+  explorerUrl(signature: string): string | undefined;
 }
