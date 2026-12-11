@@ -341,27 +341,30 @@ function ItemsRow({
   children?: React.ReactNode;
 }) {
   if (items.length === 0 && !note) return <Row label={label} value={value} tone={tone} />;
+  // `children` (such as a Try again button) stay visible below the row, not folded away with its items.
   return (
-    <details className="group py-2">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center gap-1 text-muted">
-          {label}
-          <ChevronIcon className="h-4 w-4 transition group-open:rotate-90" />
-        </span>
-        <span className={`tabular-nums ${tone}`}>{value}</span>
-      </summary>
-      <div className="flex flex-col gap-1 pb-2">
-        {note && <p className="text-xs text-muted">{note}</p>}
-        <ul className="flex flex-col gap-1">
-          {items.map(({ account, card, backLamports }) => (
-            <li key={account}>
-              <ItemLine card={card} backLamports={backLamports} onEdit={onEdit && (() => onEdit(card))} />
-            </li>
-          ))}
-        </ul>
-        {children}
-      </div>
-    </details>
+    <div className="flex flex-col py-2">
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-1 text-muted">
+            {label}
+            <ChevronIcon className="h-4 w-4 transition group-open:rotate-90" />
+          </span>
+          <span className={`tabular-nums ${tone}`}>{value}</span>
+        </summary>
+        <div className="flex flex-col gap-1 pb-2">
+          {note && <p className="text-xs text-muted">{note}</p>}
+          <ul className="flex flex-col gap-1">
+            {items.map(({ account, card, backLamports }) => (
+              <li key={account}>
+                <ItemLine card={card} backLamports={backLamports} onEdit={onEdit && (() => onEdit(card))} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
+      {children}
+    </div>
   );
 }
 
