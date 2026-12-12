@@ -13,6 +13,7 @@ import {
 } from "framer-motion";
 import {
   formatUsd,
+  formatUsdApprox,
   lamportsToUsd,
   applyQueueEvent,
   describeProblem,
@@ -570,7 +571,7 @@ function Progress({ summary, solUsd }: { summary: QueueSummary; solUsd: number }
           </span>
         </p>
         <p className="text-xs text-muted tabular-nums">
-          ≈ {formatUsd(lamportsToUsd(summary.backSoFarLamports, solUsd))} ·{" "}
+          {formatUsdApprox(lamportsToUsd(summary.backSoFarLamports, solUsd))} ·{" "}
           <CoingeckoCredit />
         </p>
       </div>
@@ -628,7 +629,7 @@ function TotalsPanel({
         <h2 className="text-xs font-normal uppercase tracking-widest text-muted">Back so far</h2>
         <p className="font-heading text-4xl font-bold tabular-nums">+{formatSol(summary.backSoFarLamports)}</p>
         <p className="text-sm text-muted tabular-nums">
-          SOL · ≈ {formatUsd(lamportsToUsd(summary.backSoFarLamports, view.solUsd))}
+          SOL · {formatUsdApprox(lamportsToUsd(summary.backSoFarLamports, view.solUsd))}
         </p>
         <p className="text-xs text-muted">
           <CoingeckoCredit />

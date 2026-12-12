@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import {
-  formatUsd,
+  formatUsdApprox,
   reviewQueue,
   reviewTotals,
   type Card,
@@ -160,7 +160,7 @@ export function ReviewScreen({
         <p className="font-heading text-4xl font-bold tabular-nums sm:text-5xl">
           +{formatSol(totals.youGetBackLamports)} SOL
         </p>
-        <p className="text-sm text-muted tabular-nums">≈ {formatUsd(totals.youGetBackUsd)}</p>
+        <p className="text-sm text-muted tabular-nums">{formatUsdApprox(totals.youGetBackUsd)}</p>
         <p className="text-xs text-muted">
           <CoingeckoCredit />
         </p>

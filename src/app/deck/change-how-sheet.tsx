@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { displaySymbol, formatSol } from "../holding-card";
-import { formatUsd, lamportsToUsd, removeOptions, whyNeverSold, type Card, type RemoveAction, type RemoveOption } from "@/engine";
+import { displaySymbol } from "../holding-card";
+import { formatSolApart, formatUsdApprox, lamportsToUsd, removeOptions, whyNeverSold, type Card, type RemoveAction, type RemoveOption } from "@/engine";
 import { WarningIcon } from "./icons";
 
 const OPTION_TEXT: Record<RemoveAction, { label: string; detail: string; tone: string }> = {
@@ -38,6 +38,7 @@ export function ChangeHowSheet({
   onKeep?: () => void;
 }) {
   const options = removeOptions(card);
+  const solTexts = formatSolApart(options.map((option) => ("pending" in option ? 0n : option.backLamports)));
   const neverSold = whyNeverSold(card);
   const symbol = displaySymbol(card);
   const first = useRef<HTMLButtonElement>(null);
@@ -81,6 +82,7 @@ export function ChangeHowSheet({
               <OptionButton
                 ref={i === 0 ? first : undefined}
                 option={option}
+                solText={solTexts[i]}
                 solUsd={solUsd}
                 onChoose={() => onChoose(option.action)}
               />
@@ -120,11 +122,13 @@ export function ChangeHowSheet({
 
 function OptionButton({
   option,
+  solText,
   solUsd,
   onChoose,
   ref,
 }: {
   option: RemoveOption;
+  solText: string;
   solUsd: number;
   onChoose: () => void;
   ref?: React.Ref<HTMLButtonElement>;
@@ -155,8 +159,8 @@ function OptionButton({
           <span className="text-sm text-muted">Checking sale price…</span>
         ) : (
           <>
-            <span className="block font-semibold text-foreground">+{formatSol(option.backLamports)} SOL</span>
-            <span className="block text-xs text-muted">≈ {formatUsd(lamportsToUsd(option.backLamports, solUsd))}</span>
+            <span className="block font-semibold text-foreground">+{solText} SOL</span>
+            <span className="block text-xs text-muted">{formatUsdApprox(lamportsToUsd(option.backLamports, solUsd))}</span>
             <span className="block text-xs text-muted">rent included</span>
           </>
         )}
