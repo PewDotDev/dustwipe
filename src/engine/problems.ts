@@ -15,15 +15,28 @@ export class RateLimitedError extends Error {
   }
 }
 
+/**
+ * Thrown by an adapter when the service turned the request down (HTTP 401, 403 or another 4xx
+ * other than 429): it answered, so "didn't answer" would mislead. Usually a setup problem.
+ */
+export class RefusedError extends Error {
+  constructor(message = "Refused") {
+    super(message);
+    this.name = "RefusedError";
+  }
+}
+
 /** A failure from one of the outside services the engine reads, tagged with its source. */
 export class SourceError extends Error {
   readonly source: ProblemSource;
   readonly rateLimited: boolean;
+  readonly refused: boolean;
   constructor(source: ProblemSource, cause: unknown) {
     super(cause instanceof Error ? cause.message : String(cause), { cause });
     this.name = "SourceError";
     this.source = source;
     this.rateLimited = isRateLimited(cause);
+    this.refused = cause instanceof RefusedError;
   }
 }
 
@@ -89,7 +102,9 @@ export function describeProblem(error: unknown): Problem {
       title: "Couldn't read your wallet",
       message: error.rateLimited
         ? "The Solana network is busy right now. Nothing in your wallet changed. Wait a few seconds and try again."
-        : "The Solana network didn't answer. Nothing in your wallet changed. Try again in a moment.",
+        : error.refused
+          ? "The Solana network turned Dustwipe's request down. Nothing in your wallet changed. Try again later; if it keeps happening, Dustwipe's connection to Solana needs fixing."
+          : "The Solana network didn't answer. Nothing in your wallet changed. Try again in a moment.",
       retry: true,
     };
   }

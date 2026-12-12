@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { buildCards, describeProblem, emptyState, type CleanupView } from "@/engine";
@@ -8,7 +9,7 @@ import { createMarketApi } from "@/adapters/market-api";
 import { createSwapApi } from "@/adapters/swap-api";
 import { createRpcChain, createRpcPriorityFees } from "@/adapters/rpc/chain";
 import { shortAddress } from "../holding-card";
-import { RPC_URL } from "../rpc";
+import { rpcEndpoint } from "../rpc";
 import { DeckSkeleton, SwipeDeck } from "../deck/swipe-deck";
 import { ConnectWallet, useMounted } from "./connect-wallet";
 import { useWalletError } from "./wallet-providers";
@@ -16,7 +17,7 @@ import { EmptyNotice, ProblemNotice } from "../problem-notice";
 
 const quoter = createSwapApi();
 
-/** Connect options until a wallet is connected, then that wallet's holdings. */
+/** Connect options (and the demo wallet link) until a wallet is connected, then that wallet's holdings. */
 export function WalletPanel() {
   const mounted = useMounted();
   const { publicKey, disconnect, wallet, connect } = useWallet();
@@ -44,6 +45,13 @@ export function WalletPanel() {
           />
         )}
         <ConnectWallet />
+        <p className="text-sm text-muted">
+          No wallet? Try the{" "}
+          <Link href="/?demo=1" className="text-foreground underline underline-offset-4">
+            demo wallet
+          </Link>
+          .
+        </p>
       </div>
     );
   }
@@ -79,7 +87,7 @@ function WalletHoldings({ owner }: { owner: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    buildCards({ owner, wallet: createRpcWalletReader(RPC_URL), market: createMarketApi() }).then(
+    buildCards({ owner, wallet: createRpcWalletReader(rpcEndpoint()), market: createMarketApi() }).then(
       (view) => !cancelled && setReading({ status: "done", view }),
       (error: unknown) => {
         console.error(error);

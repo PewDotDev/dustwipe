@@ -29,7 +29,7 @@ pnpm run dev                 # http://localhost:3000
 | Variable | Needed for | Notes |
 |---|---|---|
 | `COINGECKO_API_KEY` | real wallets | Coingecko Pro API key (Analyst plan or above: the batch token price, `tokens/multi` and trades endpoints need it). Server-only: read in API routes and never sent to the browser. Never prefix it with `NEXT_PUBLIC_`. |
-| `NEXT_PUBLIC_RPC_URL` | real wallets | Solana mainnet RPC the browser uses to read the wallet, simulate and send. Public by design (it is inlined into the client). Defaults to `https://api.mainnet-beta.solana.com`, which rate-limits quickly; use a provider URL in production. |
+| `SOLANA_RPC_URL` | real wallets | Solana mainnet RPC used to read the wallet, simulate and send. Server-only: the browser calls `/api/rpc`, which forwards only the methods Dustwipe uses, so a provider key in the URL never reaches the client. Defaults to `https://api.mainnet-beta.solana.com`, which refuses browsers (hence the proxy) and rate-limits quickly; use a provider URL in production. |
 | `JUPITER_API_KEY` | optional | Jupiter API key (developers.jup.ag). Keyless works but is limited to about 0.5 requests a second, so big wallets load their sale prices slowly. Server-only. |
 
 Those three are the only environment variables the app reads. `pnpm run build` succeeds with none of them set (demo mode still works fully).
@@ -74,7 +74,7 @@ Attribution follows Coingecko's attribution guide: "On-chain data provided by Ge
 
 ## Errors and empty states
 
-Every failure gets a plain-language message and a Try again: the Solana RPC not answering or rate-limiting, Coingecko unavailable or busy, a Jupiter sale price that couldn't be fetched (the card can still be swiped; sell or burn is settled at review), a refused wallet connection and a rejected signature. Wallets with nothing to clean, or only Protected tokens, say so instead of showing an empty deck.
+Every failure gets a plain-language message and a Try again: the Solana RPC not answering, refusing the request or rate-limiting, Coingecko unavailable or busy, a Jupiter sale price that couldn't be fetched (the card can still be swiped; sell or burn is settled at review), a refused wallet connection and a rejected signature. Wallets with nothing to clean, or only Protected tokens, say so instead of showing an empty deck.
 
 ## Project layout
 
@@ -88,8 +88,8 @@ Every failure gets a plain-language message and a Try again: the Solana RPC not 
 
 Things only the maintainer can do or verify:
 
-- [ ] Put the real Coingecko Pro key in `.env.local` (and in Vercel) as `COINGECKO_API_KEY`; never commit it. Optionally add `JUPITER_API_KEY` (strongly recommended for wallets with many tokens) and a provider `NEXT_PUBLIC_RPC_URL`.
-- [ ] Deploy to Vercel: import the repo, set the three variables above (only `NEXT_PUBLIC_RPC_URL` is public), deploy, then replace the live URL placeholder at the top of this README.
+- [ ] Put the real Coingecko Pro key in `.env.local` (and in Vercel) as `COINGECKO_API_KEY`; never commit it. Optionally add `JUPITER_API_KEY` (strongly recommended for wallets with many tokens) and a provider `SOLANA_RPC_URL`.
+- [ ] Deploy to Vercel: import the repo, set the three variables above (all server-only), deploy, then replace the live URL placeholder at the top of this README.
 - [ ] `/debug` against a real wallet with the Pro key: check categories and reason lines look right, and tune `src/engine/config.ts` if needed.
 - [ ] Real wallet connect on desktop extensions (Phantom, Solflare, Backpack).
 - [ ] Android Chrome over HTTPS: Mobile Wallet Adapter connect and signing (MWA only registers over HTTPS).

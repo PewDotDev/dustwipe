@@ -9,7 +9,7 @@ import { createSwapApi } from "@/adapters/swap-api";
 import { DEMO_OWNER, createDemoAdapters, loadDemoFixtures, recordedAt } from "@/adapters/fixture";
 import { CATEGORY_BADGES } from "../holding-card";
 import { Attribution } from "../attribution";
-import { RPC_URL } from "../rpc";
+import { rpcEndpoint } from "../rpc";
 import { useConfirmedCards } from "../use-confirmed-cards";
 
 const liveQuoter = createSwapApi();
@@ -33,7 +33,7 @@ export function DebugView() {
       const fixtures = demo ? await loadDemoFixtures() : undefined;
       const adapters = fixtures
         ? createDemoAdapters(fixtures)
-        : { wallet: createRpcWalletReader(RPC_URL), market: createMarketApi(), quoter: liveQuoter };
+        : { wallet: createRpcWalletReader(rpcEndpoint()), market: createMarketApi(), quoter: liveQuoter };
       const walletOwner = demo ? DEMO_OWNER : owner;
       const now = fixtures && recordedAt(fixtures);
       const view = await buildCards({ owner: walletOwner, wallet: adapters.wallet, market: adapters.market, now });

@@ -1,11 +1,11 @@
 /**
  * Real wallet reader: reads the owner's token accounts from a Solana RPC
- * (`NEXT_PUBLIC_RPC_URL`) under both the Token program and Token-2022, using
+ * (in the app, the /api/rpc proxy) under both the Token program and Token-2022, using
  * `jsonParsed` encoding. Plain JSON-RPC over fetch, so it runs in the browser
  * and on the server alike.
  */
 import { PublicKey } from "@solana/web3.js";
-import type { Address, TokenAccount, TokenExtensions, WalletReader } from "@/engine";
+import { RateLimitedError, RefusedError, type Address, type TokenAccount, type TokenExtensions, type WalletReader } from "@/engine";
 
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
@@ -88,7 +88,12 @@ export function createRpcWalletReader(rpcUrl: string): WalletReader {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: ++requestId, method, params }),
     });
-    if (!response.ok) throw new Error(`RPC ${method} failed: HTTP ${response.status}`);
+    if (!response.ok) {
+      const message = `RPC ${method} failed: HTTP ${response.status}`;
+      if (response.status === 429) throw new RateLimitedError(message);
+      if (response.status >= 400 && response.status < 500) throw new RefusedError(message);
+      throw new Error(message);
+    }
     const body = (await response.json()) as { result?: T; error?: { message: string } };
     if (body.error) throw new Error(`RPC ${method} failed: ${body.error.message}`);
     return body.result as T;

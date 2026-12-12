@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { WalletPanel } from "./wallet/wallet-panel";
 import { DemoDeck } from "./deck/demo-deck";
@@ -49,13 +48,6 @@ async function Content({ searchParams }: { searchParams: PageProps<"/">["searchP
       <Header />
       <div className="flex flex-1 flex-col gap-6">
         <WalletPanel />
-        <p className="mx-auto w-full max-w-md text-sm text-muted">
-          No wallet? Try the{" "}
-          <Link href="/?demo=1" className="text-foreground underline underline-offset-4">
-            demo wallet
-          </Link>
-          .
-        </p>
       </div>
     </>
   );
