@@ -1,6 +1,6 @@
 /**
  * The real chain: simulates through the RPC, signs with the connected wallet, sends and confirms
- * through the RPC. Also the RPC's recent priority fees for the engine.
+ * through the RPC (confirming by polling, see ./confirm). Also the RPC's recent priority fees for the engine.
  *
  * Blockhashes last about 30 s now, so one is fetched right before the wallet prompt and, if it
  * expires before a transaction lands, that transaction is rebuilt and approved again once.
@@ -25,6 +25,7 @@ import {
   type SendOutcome,
   type Simulation,
 } from "@/engine";
+import { watchSignatures } from "./confirm";
 
 /** The parts of the wallet adapter's `useWallet()` that signing needs. */
 export interface WalletSigner {
@@ -75,12 +76,10 @@ export function createRpcChain(connection: Connection, wallet: WalletSigner): Ch
         const lastAttempt = attempt === 1;
         const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
         const compiled = pending.map((i) => compile(owner, transactions[i], blockhash));
+        const watcher = watchSignatures(connection, lastValidBlockHeight);
         const confirm = async (signature: string): Promise<SendOutcome> => {
-          const { value } = await connection.confirmTransaction(
-            { signature, blockhash, lastValidBlockHeight },
-            "confirmed",
-          );
-          return value.err ? { status: "failed", signature, error: value.err } : { status: "done", signature };
+          const { err } = await watcher.confirm(signature);
+          return err ? { status: "failed", signature, error: err } : { status: "done", signature };
         };
 
         let results: PromiseSettledResult<SendOutcome>[];

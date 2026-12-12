@@ -9,7 +9,7 @@ import {
   createDefaultWalletNotFoundHandler,
   registerMwa,
 } from "@solana-mobile/wallet-standard-mobile";
-import { RPC_URL } from "../rpc";
+import { rpcEndpoint } from "../rpc";
 
 // Mobile Wallet Adapter registers itself only on Android Chrome (not in WebViews, not on iOS,
 // not on desktop without a remote host). Module scope plus a guard: once per page load.
@@ -38,7 +38,7 @@ export function WalletProviders({ children }: { children: ReactNode }) {
   const [error, setError] = useState<WalletError>();
   const walletError = useMemo(() => ({ error, dismiss: () => setError(undefined) }), [error]);
   return (
-    <ConnectionProvider endpoint={RPC_URL} config={{ commitment: "confirmed" }}>
+    <ConnectionProvider endpoint={rpcEndpoint()} config={{ commitment: "confirmed" }}>
       <WalletProvider
         wallets={wallets}
         autoConnect

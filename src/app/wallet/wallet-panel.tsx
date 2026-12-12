@@ -8,7 +8,7 @@ import { createMarketApi } from "@/adapters/market-api";
 import { createSwapApi } from "@/adapters/swap-api";
 import { createRpcChain, createRpcPriorityFees } from "@/adapters/rpc/chain";
 import { shortAddress } from "../holding-card";
-import { RPC_URL } from "../rpc";
+import { rpcEndpoint } from "../rpc";
 import { DeckSkeleton, SwipeDeck } from "../deck/swipe-deck";
 import { ConnectWallet, useMounted } from "./connect-wallet";
 import { useWalletError } from "./wallet-providers";
@@ -79,7 +79,7 @@ function WalletHoldings({ owner }: { owner: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    buildCards({ owner, wallet: createRpcWalletReader(RPC_URL), market: createMarketApi() }).then(
+    buildCards({ owner, wallet: createRpcWalletReader(rpcEndpoint()), market: createMarketApi() }).then(
       (view) => !cancelled && setReading({ status: "done", view }),
       (error: unknown) => {
         console.error(error);
