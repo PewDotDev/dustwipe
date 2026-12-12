@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useWallet, type Wallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { SolanaMobileWalletAdapterWalletName } from "@solana-mobile/wallet-standard-mobile";
+import { useWalletError } from "./wallet-providers";
 
 type Choices =
   | { mode: "loading" }
@@ -57,7 +58,12 @@ function useWalletChoices(): Choices {
 
 export function ConnectWallet() {
   const choices = useWalletChoices();
-  const { select, connecting } = useWallet();
+  const { select: selectWallet, connecting } = useWallet();
+  const { userAsked } = useWalletError();
+  const select: typeof selectWallet = (name) => {
+    userAsked();
+    selectWallet(name);
+  };
 
   switch (choices.mode) {
     case "loading":

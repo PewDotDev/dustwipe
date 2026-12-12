@@ -21,7 +21,7 @@ const quoter = createSwapApi();
 export function WalletPanel() {
   const mounted = useMounted();
   const { publicKey, disconnect, wallet, connect } = useWallet();
-  const { error: walletError, dismiss } = useWalletError();
+  const { error: walletError, dismiss, userAsked } = useWalletError();
 
   if (!mounted) return <div aria-hidden className="mx-auto h-12 w-full max-w-md animate-pulse rounded-xl bg-surface" />;
   if (!publicKey) {
@@ -40,6 +40,7 @@ export function WalletPanel() {
             problem={describeProblem(walletError)}
             onRetry={() => {
               dismiss();
+              userAsked();
               if (wallet) connect().catch(() => {});
             }}
           />
