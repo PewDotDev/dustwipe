@@ -488,7 +488,7 @@ function scam(reason: string): Verdict {
 const FROZEN_MESSAGE =
   "The token's creator froze this in your wallet. Nothing can remove it, but it can't harm you.";
 
-const TOKEN_RULES_MESSAGE = "This token's rules prevent closing its account";
+const TOKEN_RULES_MESSAGE = "This token's rules stop Dustwipe from removing it, so it stays in your wallet.";
 
 /** Holdings with a balance that can't be burned and closed. (An empty account only needs closing.) */
 function keepOnly({ frozen, extensions }: TokenAccount): KeepOnly | undefined {

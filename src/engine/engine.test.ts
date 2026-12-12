@@ -80,7 +80,7 @@ describe("cleanup engine: the demo wallet", () => {
     );
     const blocked = view.cards.filter((card) => card.keepOnly?.reason === "token-rules");
     expect(blocked.map((card) => card.program)).toEqual(["token-2022"]);
-    expect(blocked[0].reason).toBe("This token's rules prevent closing its account");
+    expect(blocked[0].reason).toBe("This token's rules stop Dustwipe from removing it, so it stays in your wallet.");
   });
 
   it("has a Remove whose quote arrives late: unsettled at review until a retry gets the quote", async () => {

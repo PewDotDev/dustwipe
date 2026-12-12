@@ -161,7 +161,7 @@ describe("reading holdings: what gets a card", () => {
     expect(view.cards.map(({ account, keepOnly }) => ({ account, keepOnly }))).toEqual([
       {
         account: "ConfidentialToken2022",
-        keepOnly: { reason: "token-rules", message: "This token's rules prevent closing its account" },
+        keepOnly: { reason: "token-rules", message: "This token's rules stop Dustwipe from removing it, so it stays in your wallet." },
       },
       { account: "JunkAccount", keepOnly: undefined },
     ]);
