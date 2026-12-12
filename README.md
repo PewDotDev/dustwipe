@@ -94,7 +94,7 @@ Things only the maintainer can do or verify:
 - [ ] Real wallet connect on desktop extensions (Phantom, Solflare, Backpack). _One wallet connected in Brave; Solflare and Backpack still to try._
 - [ ] Android Chrome over HTTPS: Mobile Wallet Adapter connect and signing (MWA only registers over HTTPS). _Not tested: no Android device to hand._
 - [x] iOS Safari: the "Open in Phantom / Solflare" deep links, then connecting inside each wallet's in-app browser.
-- [ ] In-app browsers (Phantom, Solflare, Backpack): only the working connect option shows.
+- [ ] In-app browsers (Phantom, Solflare, Backpack): only the working connect option shows. _Phantom and Solflare show only their own connect button; Backpack still to try._
 - [ ] Real signing and sending with a wallet holding a little junk: a sale, a burn & reclaim, an Empty account close, a rejected prompt, and Retry failed. Check the Explorer links.
 - [ ] Phone layout on real devices (checked at 375 px and desktop in a browser, see `docs/screenshots/`).
 - [ ] Record the demo video (up to 3 minutes) and make it public.
