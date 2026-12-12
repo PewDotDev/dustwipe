@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
 import type { Adapter, WalletError } from "@solana/wallet-adapter-base";
 import {
@@ -25,8 +25,14 @@ if (typeof window !== "undefined" && !mwaRegistered) {
   });
 }
 
-/** The last wallet error (a refused or failed connect), until it is dismissed. */
-const WalletErrorContext = createContext<{ error?: WalletError; dismiss: () => void }>({ dismiss: () => {} });
+/**
+ * The last wallet error (a refused or failed connect), until it is dismissed. `userAsked` marks a
+ * connect the user started (a Connect or Try again tap); errors before that are not shown.
+ */
+const WalletErrorContext = createContext<{ error?: WalletError; dismiss: () => void; userAsked: () => void }>({
+  dismiss: () => {},
+  userAsked: () => {},
+});
 
 export function useWalletError() {
   return useContext(WalletErrorContext);
@@ -36,7 +42,14 @@ export function WalletProviders({ children }: { children: ReactNode }) {
   // Empty: Phantom, Solflare, Backpack and MWA all arrive through Wallet Standard.
   const wallets = useMemo<Adapter[]>(() => [], []);
   const [error, setError] = useState<WalletError>();
-  const walletError = useMemo(() => ({ error, dismiss: () => setError(undefined) }), [error]);
+  // autoConnect reconnects the wallet remembered from an earlier visit with a silent connect. A
+  // wallet that no longer trusts the site rejects it ("User rejected the request", code 4001)
+  // without asking anyone, so until the user asks to connect, errors are logged, not shown.
+  const asked = useRef(false);
+  const walletError = useMemo(
+    () => ({ error, dismiss: () => setError(undefined), userAsked: () => (asked.current = true) }),
+    [error],
+  );
   return (
     <ConnectionProvider endpoint={rpcEndpoint()} config={{ commitment: "confirmed" }}>
       <WalletProvider
@@ -44,7 +57,7 @@ export function WalletProviders({ children }: { children: ReactNode }) {
         autoConnect
         onError={(error: WalletError) => {
           console.error(error);
-          setError(error);
+          if (asked.current) setError(error);
         }}
       >
         <WalletErrorContext.Provider value={walletError}>{children}</WalletErrorContext.Provider>
