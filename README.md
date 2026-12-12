@@ -95,7 +95,7 @@ Things only the maintainer can do or verify:
 - [x] ~~Android Chrome over HTTPS: Mobile Wallet Adapter connect and signing (MWA only registers over HTTPS).~~ _Skipped: no Android device to hand._
 - [x] iOS Safari: the "Open in Phantom / Solflare" deep links, then connecting inside each wallet's in-app browser.
 - [x] In-app browsers (Phantom, Solflare, Backpack): only the working connect option shows.
-- [ ] Real signing and sending with a wallet holding a little junk: a sale, a burn & reclaim, an Empty account close, a rejected prompt, and Retry failed. Check the Explorer links.
+- [x] Real signing and sending with a wallet holding a little junk: a sale, a burn & reclaim, an Empty account close, a rejected prompt, and Retry failed. Check the Explorer links.
 - [x] Phone layout on real devices (checked at 375 px and desktop in a browser, see `docs/screenshots/`).
 - [ ] Record the demo video (up to 3 minutes) and make it public.
 - [ ] Make the GitHub repo public, after one last check that no key is in the history (`git log -p | grep -i "x-cg-pro-api-key\|CG-"`).
