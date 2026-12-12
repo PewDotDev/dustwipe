@@ -1,4 +1,4 @@
-import { formatUsd, removeOutcome, type Card, type CategoryName } from "@/engine";
+import { formatSol, formatSolApart, formatUsdApprox, removeOutcome, type Card, type CategoryName } from "@/engine";
 import { ChevronIcon } from "./deck/icons";
 import { GeckoTerminalCredit, JupiterCredit } from "./attribution";
 
@@ -58,7 +58,7 @@ export function HoldingCard({
         </div>
         <p className="max-w-full truncate text-sm text-muted tabular-nums">
           {card.balance} {symbol}
-          {card.sale?.quote && <> · ≈ {formatUsd(card.sale.realSaleValueUsd)} if sold</>}
+          {card.sale?.quote && <> · {formatUsdApprox(card.sale.realSaleValueUsd)} if sold</>}
         </p>
       </div>
       <div className="flex flex-col gap-2 text-center">
@@ -71,12 +71,7 @@ export function HoldingCard({
             {CHECKING}
           </p>
         )}
-        {card.sale?.quote && (
-          <p className="text-xs text-muted tabular-nums">
-            Sell +{formatSol(card.sale.sellTotalLamports)} SOL · Burn &amp; reclaim +{formatSol(card.sale.burnTotalLamports)} SOL
-            (rent included)
-          </p>
-        )}
+        {card.sale?.quote && <SellOrBurn sale={card.sale} />}
         {onChangeHow && !card.keepOnly && <ActionLine card={card} onClick={onChangeHow} />}
         <p className="text-[11px] text-muted">
           <GeckoTerminalCredit />
@@ -162,11 +157,17 @@ export function displaySymbol(card: Card): string {
   return card.symbol === card.mint ? shortAddress(card.mint) : card.symbol;
 }
 
-/** Lamports as SOL, to 4 decimal places; negative totals show as 0 gained. */
-export function formatSol(lamports: bigint): string {
-  return (Number(lamports > 0n ? lamports : 0n) / 1e9).toFixed(4);
-}
+export { formatSol } from "@/engine";
 
 export function shortAddress(address: string): string {
   return address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address;
+}
+
+function SellOrBurn({ sale }: { sale: { sellTotalLamports: bigint; burnTotalLamports: bigint } }) {
+  const [sell, burn] = formatSolApart([sale.sellTotalLamports, sale.burnTotalLamports]);
+  return (
+    <p className="text-xs text-muted tabular-nums">
+      Sell +{sell} SOL · Burn &amp; reclaim +{burn} SOL (rent included)
+    </p>
+  );
 }
