@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { buildCards, describeProblem, emptyState, type CleanupView } from "@/engine";
@@ -16,7 +17,7 @@ import { EmptyNotice, ProblemNotice } from "../problem-notice";
 
 const quoter = createSwapApi();
 
-/** Connect options until a wallet is connected, then that wallet's holdings. */
+/** Connect options (and the demo wallet link) until a wallet is connected, then that wallet's holdings. */
 export function WalletPanel() {
   const mounted = useMounted();
   const { publicKey, disconnect, wallet, connect } = useWallet();
@@ -44,6 +45,13 @@ export function WalletPanel() {
           />
         )}
         <ConnectWallet />
+        <p className="text-sm text-muted">
+          No wallet? Try the{" "}
+          <Link href="/?demo=1" className="text-foreground underline underline-offset-4">
+            demo wallet
+          </Link>
+          .
+        </p>
       </div>
     );
   }
