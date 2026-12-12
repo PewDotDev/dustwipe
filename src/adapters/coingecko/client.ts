@@ -124,16 +124,19 @@ export function createCoingeckoClient(get: CoingeckoGet, limits: BatchLimits = P
     },
 
     async getRecentTrades(mint) {
-      const body = (await get(
-        `/onchain/networks/${NETWORK}/tokens/${mint}/trades?trading_period=30d&per_page=1`,
-      )) as { data?: JsonApiResource[] } | null;
+      // No `per_page`: for a quiet token, a page smaller than the trades in the window makes
+      // Coingecko time out (408 after ~25 s, seen 2026-12-12). The full page answers fast.
+      const body = (await get(`/onchain/networks/${NETWORK}/tokens/${mint}/trades?trading_period=30d`)) as {
+        data?: JsonApiResource[];
+      } | null;
       return (body?.data ?? [])
         .map((trade) => ({
           at: String(trade.attributes?.block_timestamp ?? ""),
           volumeUsd: toNumber(trade.attributes?.volume_in_usd) ?? 0,
         }))
         .filter((trade) => trade.at !== "")
-        .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+        .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+        .slice(0, 1);
     },
 
     async getTopHolders(mint) {
