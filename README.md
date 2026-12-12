@@ -2,7 +2,7 @@
 
 Dustwipe cleans the junk out of a Solana wallet, one card per token. Swipe left to remove, right to keep; every card says in one plain sentence why Dustwipe thinks a token is a scam, dead, dust, worth selling or worth keeping, using Coingecko onchain (GeckoTerminal) market data and a real Jupiter sale quote. At the end you approve everything in one wallet prompt: sellable tokens are sold for SOL, the rest are burned and their accounts closed to get the rent back.
 
-**Live app:** _https://YOUR-VERCEL-URL.vercel.app_ (placeholder until deployed) · **Try it without a wallet:** add `?demo=1`
+**Live app:** https://dustwipe.pew.dev · **Try it without a wallet:** [dustwipe.pew.dev/?demo=1](https://dustwipe.pew.dev/?demo=1)
 
 Built for the Coingecko API × Superteam "Long Tail" hackathon (Consumer Apps). All work in this repository was built from 1 December 2026 onwards.
 
@@ -88,8 +88,8 @@ Every failure gets a plain-language message and a Try again: the Solana RPC not 
 
 Things only the maintainer can do or verify:
 
-- [ ] Put the real Coingecko Pro key in `.env.local` (and in Vercel) as `COINGECKO_API_KEY`; never commit it. Optionally add `JUPITER_API_KEY` (strongly recommended for wallets with many tokens) and a provider `SOLANA_RPC_URL`.
-- [ ] Deploy to Vercel: import the repo, set the three variables above (all server-only), deploy, then replace the live URL placeholder at the top of this README.
+- [x] Put the real Coingecko Pro key in `.env.local` (and in Vercel) as `COINGECKO_API_KEY`; never commit it. Optionally add `JUPITER_API_KEY` (strongly recommended for wallets with many tokens) and a provider `SOLANA_RPC_URL`.
+- [x] Deploy to Vercel: import the repo, set the three variables above (all server-only), deploy, then replace the live URL placeholder at the top of this README.
 - [ ] `/debug` against a real wallet with the Pro key: check categories and reason lines look right, and tune `src/engine/config.ts` if needed.
 - [ ] Real wallet connect on desktop extensions (Phantom, Solflare, Backpack).
 - [ ] Android Chrome over HTTPS: Mobile Wallet Adapter connect and signing (MWA only registers over HTTPS).
