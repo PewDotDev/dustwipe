@@ -92,7 +92,7 @@ Things only the maintainer can do or verify:
 - [x] Deploy to Vercel: import the repo, set the three variables above (all server-only), deploy, then replace the live URL placeholder at the top of this README.
 - [x] `/debug` against a real wallet with the Pro key: check categories and reason lines look right, and tune `src/engine/config.ts` if needed.
 - [x] Real wallet connect on desktop extensions (Phantom, Solflare, Backpack).
-- [ ] Android Chrome over HTTPS: Mobile Wallet Adapter connect and signing (MWA only registers over HTTPS). _Not tested: no Android device to hand._
+- [x] ~~Android Chrome over HTTPS: Mobile Wallet Adapter connect and signing (MWA only registers over HTTPS).~~ _Skipped: no Android device to hand._
 - [x] iOS Safari: the "Open in Phantom / Solflare" deep links, then connecting inside each wallet's in-app browser.
 - [x] In-app browsers (Phantom, Solflare, Backpack): only the working connect option shows.
 - [ ] Real signing and sending with a wallet holding a little junk: a sale, a burn & reclaim, an Empty account close, a rejected prompt, and Retry failed. Check the Explorer links.
